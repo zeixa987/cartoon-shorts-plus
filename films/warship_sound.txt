@@ -1,0 +1,8 @@
+# when  what  dB  seconds      when = 1.5, shot:0.4 or @word
+0        waves   -3
+0        wind    -20
+0        boom    -2
+@again   boom    -2
+captain:0.3  pop   -8
+@loves   ding    -14
+@ninety  whoosh  -6

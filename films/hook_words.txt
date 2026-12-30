@@ -1,0 +1,15 @@
+# from to word, seconds. English at about 2.4 words a second
+0.00 0.30 Ben
+0.30 0.95 lights
+0.95 1.50 firecracker
+1.50 1.75 right
+1.75 2.10 outside
+2.10 2.65 shop.
+2.65 3.10 Totally
+3.10 3.60 safe.
+3.60 3.85 But
+3.85 4.45 fuse
+4.45 4.75 only
+4.75 5.05 one
+5.05 5.60 inch.
+5.60 6.10 Run!

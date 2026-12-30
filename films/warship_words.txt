@@ -1,0 +1,16 @@
+# from to word, seconds. Planned at 2.6 words a second: check the words that carry a gag.
+0.00 0.35 Fire!
+0.35 0.69 Fire
+0.69 1.10 again!
+1.10 1.39 The
+1.39 1.92 captain
+1.92 2.33 hates
+2.33 2.74 noise.
+2.74 3.03 But
+3.03 3.25 he
+3.25 3.66 loves
+3.66 3.94 his
+3.94 4.29 ship:
+4.29 4.76 ninety
+4.76 5.30 cannons
+5.30 5.77 strong.

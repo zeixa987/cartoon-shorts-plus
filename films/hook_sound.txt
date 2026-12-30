@@ -1,0 +1,21 @@
+# when       what     dB   seconds
+0            hit      -8
+0            fire     -18  6.2
+0.4          pop      -14
+@firecracker     whoosh   -10
+@firecracker     steam    -16
+@outside       whoosh   -9
+2.1          creak    -14
+@Totally     whoosh   -9
+@safe        ding     -9
+@fuse    whoosh   -10
+4.0          rise     -8
+@only        click    -10
+@one        click    -8
+@inch       click    -6
+@Run        hit      -4
+@Run        swish    -8
+6.22         boom     -1
+6.3          clang    -12
+6.5          steam    -12
+7.0          boing    -14

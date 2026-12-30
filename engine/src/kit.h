@@ -1,0 +1,17 @@
+// Everything a scene needs, in one include.
+#pragma once
+#include "rk/scene.h"
+#include "kit/air.h"
+#include "kit/blast.h"
+#include "kit/car.h"
+#include "kit/city.h"
+#include "kit/day.h"
+#include "kit/fx.h"
+#include "kit/ornate.h"
+#include "kit/people.h"
+#include "kit/room.h"
+#include "kit/shine.h"
+#include "kit/story.h"
+#include "kit/stuff.h"
+#include "kit/truck.h"
+#include "kit/vfx.h"

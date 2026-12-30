@@ -1,0 +1,70 @@
+// engine list | still <scene> <t,t,...> <out_%04d.png> [--half] | video <scene> <out.mp4> [--half] [--from s] [--to s] [--fps 30] [--crf 14] [--bench file.json] [--shot name] | shots <scene>
+// Times can be given inside a shot: engine still launch smirk:0.4,panel:1.2 out_%04d.png
+#include "render.h"
+#include "touch.h"
+#include <chrono>
+#include <filesystem>
+#include <cstdio>
+#include <cstring>
+#include <sstream>
+using namespace rk;
+static std::string captionAt(const Film& f, double t) { for (size_t k = f.captions.size(); k-- > 0;) if (t >= f.captions[k].from - 1e-6) return t < f.captions[k].to ? f.captions[k].text : ""; return ""; }
+static Cut cutOf(const Film& f, const std::string& name) { for (auto& c : f.cuts) if (c.name == name) return c; if (f.cuts.empty() && name == "film") return {"film", f.from, f.to, 1};  // one unbroken take
+  fprintf(stderr, "this film has no shot called %s\n", name.c_str()); exit(1); }
+/** "1.5" = second of the film, "smirk:0.4" = 0.4 on that shot's own clock. */
+static double timeOf(const Film& f, const std::string& s) { size_t k = s.find(':'); if (k == std::string::npos) return std::stod(s); Cut c = cutOf(f, s.substr(0, k)); return c.from + std::stod(s.substr(k + 1)) / c.speed; }
+#ifdef _WIN32
+static FILE* openPipe(const char* cmd) { return _popen(cmd, "wb"); }   // b: picture data, no line endings to translate
+static int closePipe(FILE* p) { return _pclose(p); }
+static std::string shellPath(const std::string& s) { return "\"" + s + "\""; }
+#else
+static FILE* openPipe(const char* cmd) { return popen(cmd, "w"); }
+static int closePipe(FILE* p) { return pclose(p); }
+/** A path for the shell, safe with spaces and apostrophes. */
+static std::string shellPath(const std::string& s) { std::string q = "'"; for (char c : s) q += c == '\'' ? "'\\''" : std::string(1, c); return q + "'"; }
+#endif
+/** Everything one picture needs, for another renderer: <dir>/scene.json, geo.bin (vertices float p3 n3 uv2, then uint32 indices), tex_*.png. y up, metres, matrices column by column. */
+static int exportScene(World& w, double t, const std::string& dir) {
+  w.update(t); w.update(t); FILE* j = fopen((dir + "/scene.json").c_str(), "wb"); FILE* b = fopen((dir + "/geo.bin").c_str(), "wb"); if (!j || !b) { fprintf(stderr, "cannot write to %s\n", dir.c_str()); return 1; }
+  std::map<Geometry*, int> G; std::map<Material*, int> M; std::map<Texture*, int> T; std::vector<Geometry*> gl; std::vector<Material*> ml; long off = 0; std::string objs, geos;
+  auto num = [](double x) { char q[40]; snprintf(q, sizeof q, "%.7g", x); return std::string(q); }; auto col = [&](color c) { return "[" + num(c.r) + "," + num(c.g) + "," + num(c.b) + "]"; }; auto v3 = [&](vec3 c) { return "[" + num(c.x) + "," + num(c.y) + "," + num(c.z) + "]"; };
+  auto mat = [&](const mat4& m) { std::string s = "["; for (int k = 0; k < 16; k++) s += (k ? "," : "") + num(m.m[k]); return s + "]"; };
+  std::function<void(Node*)> walk = [&](Node* n) { if (!n->visible) return;
+    if (n->geo && n->mat && !n->geo->i.empty()) { Geometry* g = n->geo.get(); if (!G.count(g)) { G[g] = (int)gl.size(); gl.push_back(g); fwrite(g->v.data(), sizeof(Vertex), g->v.size(), b); fwrite(g->i.data(), 4, g->i.size(), b); geos += (geos.empty() ? "" : ",\n") + ("[" + std::to_string(off) + "," + std::to_string(g->v.size()) + "," + std::to_string(g->i.size()) + "]"); off += (long)(g->v.size() * sizeof(Vertex) + g->i.size() * 4); }
+      Material* m = n->mat.get(); if (!M.count(m)) { M[m] = (int)ml.size(); ml.push_back(m); if (m->s.map && !T.count(m->s.map.get())) { int k = (int)T.size(); T[m->s.map.get()] = k; Canvas& c = m->s.map->c; savePNG(dir + "/tex_" + std::to_string(k) + ".png", c.w, c.h, c.px.data(), true); } }
+      objs += (objs.empty() ? "" : ",\n") + ("{\"g\":" + std::to_string(G[g]) + ",\"m\":" + std::to_string(M[m]) + ",\"cast\":" + (n->cast ? "1" : "0") + ",\"order\":" + std::to_string(n->order) + ",\"M\":" + mat(n->world)); if (!n->inst.empty()) { objs += ",\"inst\":["; for (size_t k = 0; k < n->inst.size(); k++) objs += (k ? "," : "") + mat(n->inst[k]); objs += "]"; } objs += "}"; }
+    for (auto& k : n->kids) walk(k.get()); };
+  walk(w.root.get()); const Look& L = w.look; auto tone = [&](const Tone& q) { return col(hex(q.col) * q.k); };
+  fprintf(j, "{\"camera\":{\"pos\":%s,\"dir\":%s,\"up\":%s,\"fov\":%g},\n\"sunDir\":%s,\"sun\":%s,\"amb\":%s,\"side\":%s,\"bounce\":%s,\"sky\":[%s,%s,%s],\n\"fog\":%s,\"haze\":%g,\"hazeLen\":%g,\"hazeFrom\":%g,\"fogNear\":%g,\"fogFar\":%g,\"expo\":%g,\"sat\":%g,\"lamp\":%g,\n\"lamps\":[", v3(w.cam.pos).c_str(), v3(w.cam.forward()).c_str(), v3(w.cam.rot * vec3{0, 1, 0}).c_str(), w.cam.fov, v3(w.sunDir).c_str(), tone(L.sun).c_str(), tone(L.amb).c_str(), tone(L.side).c_str(), tone(L.bounce).c_str(), col(hex(L.sky[0])).c_str(), col(hex(L.sky[1])).c_str(), col(hex(L.sky[2])).c_str(), col(hex(L.fogCol)).c_str(), L.haze, L.hazeLen, L.hazeFrom, L.fogNear, L.fogFar, L.expo, L.sat, L.lamp);
+  for (size_t k = 0; k < w.lamps.size(); k++) fprintf(j, "%s{\"at\":%s,\"col\":%s,\"k\":%g,\"dist\":%g}", k ? "," : "", v3(w.lamps[k].at).c_str(), col(w.lamps[k].col).c_str(), w.lamps[k].k * L.lamp, w.lamps[k].dist);
+  fprintf(j, "],\n\"time\":%g,\"volumes\":[", t); for (size_t k = 0; k < w.volumes.size(); k++) { auto& f = w.volumes[k]; fprintf(j, "%s{\"kind\":\"%s\",\"from\":%s,\"via\":%s,\"to\":%s,\"r0\":%g,\"r1\":%g,\"pool\":%g,\"high\":%g,\"size\":%g,\"life\":%g,\"start\":%g,\"seed\":%g,\"col\":\"%s\",\"glow\":\"%s\"}", k ? "," : "", f.kind.c_str(), v3(f.from).c_str(), v3(f.via).c_str(), v3(f.to).c_str(), f.r0, f.r1, f.pool, f.high, f.size, f.life, f.start, f.seed, f.col.c_str(), f.glow.c_str()); }
+  fprintf(j, "],\n\"mats\":[\n"); for (size_t k = 0; k < ml.size(); k++) { Material* m = ml[k]; const Surf& s = m->s; fprintf(j, "%s{\"col\":%s,\"pat\":%d,\"w\":%g,\"h\":%g,\"rough\":%g,\"metal\":%g,\"emit\":%g,\"emitCol\":%s,\"side\":%d,\"tex\":%d,\"repeat\":%d,\"opacity\":%g,\"blend\":%d,\"unlit\":%d,\"env\":%g,\"special\":%d,\"mul\":%s,\"cast\":%s}", k ? ",\n" : "", col(m->col).c_str(), (int)s.pattern, s.w, s.h, s.rough, s.metal, s.emit, col(s.emitCol.empty() ? m->col : hex(s.emitCol)).c_str(), (int)s.side, s.map ? T[s.map.get()] : -1, s.map && s.map->repeat ? 1 : 0, s.opacity, (int)s.blend, s.unlit ? 1 : 0, s.env, m->special, col(m->mul).c_str(), col(m->castCol).c_str()); }
+  fprintf(j, "],\n\"geos\":[%s],\n\"objs\":[%s]}\n", geos.c_str(), objs.c_str()); fclose(j); fclose(b); fprintf(stderr, "%zu shapes, %zu materials, %zu pictures -> %s\n", gl.size(), ml.size(), T.size(), dir.c_str()); return 0;
+}
+static int run(int n, char** a) {
+  std::vector<std::string> pos; std::map<std::string, std::string> op; for (int k = 1; k < n; k++) { std::string s = a[k]; if (s.rfind("--", 0) == 0) { if (s == "--half" || s == "--draft") op[s] = "1"; else if (k + 1 < n) op[s] = a[++k]; } else pos.push_back(s); }
+  if (pos.empty() || pos[0] == "list") { printf("scenes:\n"); for (auto& s : scenes()) printf("  %s\n", s.first.c_str()); printf("usage: engine still <scene> 0,1.5 out/%%04d.png | engine video <scene> out/film.mp4\n"); return 0; }
+  if (pos[0] == "shots" && pos.size() > 1 && scenes().count(pos[1])) { Film f = scenes()[pos[1]](); for (auto& c : f.cuts) printf("%s %.3f %.3f %g\n", c.name.c_str(), c.from, c.to, c.speed); if (f.cuts.empty()) printf("film %.3f %.3f 1\n", f.from, f.to); return 0; }
+  if (pos[0] == "camera" && pos.size() > 1 && scenes().count(pos[1])) {  // the camera of every frame: shot, time, place, direction, lens, metres to the action (the middle of nearShadow)
+    Film f = scenes()[pos[1]](); int N = (int)std::lround((f.to - f.from) * 30); for (int k = 0; k < N; k++) { double t = f.from + k / 30.0; World& w = f.pick ? *f.pick(t) : *f.world; w.update(f.clock ? f.clock(t) : t); std::string shot = "film"; for (auto& c : f.cuts) if (t >= c.from - 1e-6 && t < c.to - 1e-6) shot = c.name; vec3 d = w.cam.forward(); printf("%s %.4f %.6f %.6f %.6f %.7f %.7f %.7f %.4f %.3f\n", shot.c_str(), t, w.cam.pos.x, w.cam.pos.y, w.cam.pos.z, d.x, d.y, d.z, w.cam.fov, length(w.cam.pos - w.nearShadow.at)); } return 0; }
+  if (pos[0] == "cues" && pos.size() > 1 && scenes().count(pos[1])) {  // sounds that belong to what is seen, in film time
+    Film f = scenes()[pos[1]](); auto out = [](World* w, double from, double to, double speed) { for (auto& c : w->cues) { const double at = from + std::max(0.0, c.t) / speed; if (at < to) printf("%.3f %s %g %.3f\n", at, c.what.c_str(), c.db, c.length > 0 ? std::min(c.length / speed, to - at) : 0.0); } };
+    if (f.cuts.empty()) out(f.pick ? f.pick(f.from) : f.world.get(), f.from, f.to, 1); else for (auto& c : f.cuts) out(f.pick(c.from + 1e-4), c.from, c.to, c.speed); return 0; }
+  if (pos[0] == "kept" && pos.size() > 1 && scenes().count(pos[1])) { Film f = scenes()[pos[1]](); return keptReport(f, 0.35); }
+  if (pos[0] == "touch" && pos.size() > 1 && scenes().count(pos[1])) { Film f = scenes()[pos[1]](); if (op.count("--from")) f.from = std::stod(op["--from"]); if (op.count("--to")) f.to = std::stod(op["--to"]); return touchReport(f, op.count("--every") ? std::stod(op["--every"]) : 0.2); }
+  if (pos[0] == "exportfilm" && pos.size() > 2 && scenes().count(pos[1])) { Film f = scenes()[pos[1]](); int N = (int)std::lround((f.to - f.from) * 30); for (int k = 0; k < N; k++) { double t = f.from + k / 30.0; char q[20]; snprintf(q, sizeof q, "/f%04d", k); std::string dir = pos[2] + q; std::filesystem::create_directories(dir); if (exportScene(f.pick ? *f.pick(t) : *f.world, f.clock ? f.clock(t) : t, dir)) return 1; } return 0; }
+  if (pos[0] == "export" && pos.size() > 3 && scenes().count(pos[1])) { Film f = scenes()[pos[1]](); double t = timeOf(f, pos[2]); return exportScene(f.pick ? *f.pick(t) : *f.world, f.clock ? f.clock(t) : t, pos[3]); }
+  if (pos.size() < 3 || !scenes().count(pos[1])) { fprintf(stderr, "no scene called %s (engine list shows them)\n", pos.size() > 1 ? pos[1].c_str() : "?"); return 1; }
+  auto T0 = std::chrono::steady_clock::now(); auto since = [&](auto t) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); };
+  RenderOpt ro; if (op.count("--half")) { ro.w = 540; ro.h = 960; } if (op.count("--draft")) { ro.scale = 1; } if (op.count("--size") && sscanf(op["--size"].c_str(), "%dx%d", &ro.w, &ro.h) != 2) { fprintf(stderr, "--size wants 2560x1440\n"); return 1; } frameAspect = double(ro.w) / ro.h; Film f = scenes()[pos[1]](); double build = since(T0); Renderer r(ro); auto pick = [&](double t) -> World& { return f.pick ? *f.pick(t) : *f.world; }; auto local = [&](double t) { return f.clock ? f.clock(t) : t; }; std::vector<uint8_t> px; fprintf(stderr, "%s | scene built in %.0f ms\n", r.gpu.c_str(), build);
+  if (pos[0] == "still") { std::stringstream ss(pos[2]); std::string q; int k = 0; std::string out = pos.size() > 3 ? pos[3] : "out/tmp/still_%04d.png"; while (std::getline(ss, q, ',')) { double t = timeOf(f, q); r.render(pick(t), local(t), captionAt(f, t), px); char b[1000]; snprintf(b, sizeof b, out.c_str(), k++); if (!savePNG(b, ro.w, ro.h, px.data(), false, true)) { fprintf(stderr, "cannot write %s\n", b); return 1; } fprintf(stderr, "%s  t=%.3f  prep %.1f ms, draw %.1f ms, %ld triangles, %d calls\n", b, t, r.stats.prepMs, r.stats.drawMs, r.stats.tris, r.stats.calls); } return 0; }
+  double fps = op.count("--fps") ? std::stod(op["--fps"]) : 30, from = op.count("--shot") ? cutOf(f, op["--shot"]).from : op.count("--from") ? std::stod(op["--from"]) : f.from, to = op.count("--shot") ? cutOf(f, op["--shot"]).to : op.count("--to") ? std::stod(op["--to"]) : f.to; int N = (int)std::lround((to - from) * fps); std::string crf = op.count("--crf") ? op["--crf"] : "14", audio = f.audio.empty() ? "" : " -i " + shellPath(f.audio) + " -c:a aac -b:a 192k -shortest";
+  const char* own = getenv("RK_GRADE"); const std::string grade = own && *own ? std::string(own) + "," : "";  // a filter that short.py hands over: the colours the person likes
+  char cmd[3000]; snprintf(cmd, sizeof cmd, "ffmpeg -v error -y -f rawvideo -pix_fmt rgba -s %dx%d -r %g -i -%s -vf vflip,%sscale=out_color_matrix=bt709:out_range=tv -c:v libx264 -preset slow -crf %s -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart %s", ro.w, ro.h, fps, audio.c_str(), grade.c_str(), crf.c_str(), shellPath(pos[2]).c_str());
+  FILE* p = openPipe(cmd); if (!p) { fprintf(stderr, "ffmpeg not found\n"); return 1; } std::vector<double> prep, draw; auto t1 = std::chrono::steady_clock::now(); long tr = 0; int calls = 0;
+  for (int k = 0; k < N; k++) { double t = from + k / fps; r.render(pick(t), local(t), captionAt(f, t), px); prep.push_back(r.stats.prepMs); draw.push_back(r.stats.drawMs); tr = std::max(tr, r.stats.tris); calls = std::max(calls, r.stats.calls); if (fwrite(px.data(), 1, px.size(), p) != px.size()) { fprintf(stderr, "ffmpeg stopped early\n"); return 1; } }
+  double loop = since(t1); int rc = closePipe(p); double total = since(T0); auto mean = [](std::vector<double>& v) { double s = 0; for (double x : v) s += x; return v.empty() ? 0 : s / v.size(); };
+  fprintf(stderr, "%d frames in %.1f s (%.1f frames/s; per frame: figures and scene %.1f ms, GPU and readback %.1f ms), whole run %.1f s, peak %ld triangles, %d draw calls -> %s\n", N, loop / 1000, N / (loop / 1000), mean(prep), mean(draw), total / 1000, tr, calls, pos[2].c_str());
+  if (op.count("--bench")) { FILE* b = fopen(op["--bench"].c_str(), "w"); if (b) { fprintf(b, "{\"scene\": \"%s\", \"gpu\": \"%s\", \"size\": [%d, %d], \"supersampling\": %g, \"msaa\": %d, \"frames\": %d, \"scene_build_ms\": %.1f, \"prep_ms\": %.2f, \"draw_ms\": %.2f, \"loop_s\": %.2f, \"total_s\": %.2f, \"fps\": %.2f, \"peak_triangles\": %ld, \"peak_draw_calls\": %d}\n", pos[1].c_str(), r.gpu.c_str(), ro.w, ro.h, ro.scale, ro.msaa, N, build, mean(prep), mean(draw), loop / 1000, total / 1000, N / (loop / 1000), tr, calls); fclose(b); } } return rc ? 1 : 0;
+}
+int main(int n, char** a) { try { return run(n, a); } catch (const std::exception& e) { fprintf(stderr, "%s\n", e.what()); return 1; } }

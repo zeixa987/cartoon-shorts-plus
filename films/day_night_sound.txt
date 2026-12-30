@@ -1,0 +1,2 @@
+0  wind  -20
+0  rumble  -26

@@ -1,0 +1,11 @@
+# auto = explosions, fire and thunder on their exact picture
+auto
+0         wind     -26
+day:0     click    -16
+day:1.6   steam    -20
+night:0   click    -16
+night:1.7 steam    -20
+smoke:0   whoosh   -14
+smoke:0   fire     -20
+camp:0    pop      -16
+bolt:0    wind     -20

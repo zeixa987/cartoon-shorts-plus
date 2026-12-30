@@ -1,0 +1,30 @@
+# when  what  dB  seconds
+0            whine     -22  1.4
+0            engine    -20  1.6
+0            waves     -28
+0            clang     -8
+launch:0.35  steam     -14
+launch:0.75  swish     -10
+launch:0.8   rise      -10
+launch:1.25  boom      -4
+launch:1.25  jet       -2
+launch:1.62  pop       -8
+launch:1.75  whoosh    -8
+launch:2.2   flyby     -8
+fly:0        roar      -14  2.8
+fly:0.05     flyby     -5
+fly:0.6      wind      -22  2.2
+fly:1.5      boom      -8
+fly:1.52     whoosh    -6
+fly:2.2      sparkle   -16
+punch:0      roar      -18  1.4
+punch:0.05   whoosh    -8
+punch:0.9    boom      -1
+punch:1.05   sparkle   -10
+punch:1.9    swish     -8
+crew:0       wind      -26
+crew:0.15    pop       -14
+crew:0.55    swish     -12
+crew:0.77    swish     -14
+crew:1.0     ding      -12
+crew:1.22    boing     -10
