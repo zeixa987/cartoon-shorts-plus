@@ -161,7 +161,7 @@ struct Foot { vec2 at; double heel = 0, toe = 0, air = 0; };        // where the
 struct Stride { vec2 ahead{1, 0}; double phase = 0, power = 1; Foot foot[2]; double strut = 0; };
 void walkPose(const Cast& c, Spine& s, const Stride& w);           // legs to the feet, arms against the legs, bob, lean, face in the walking direction
 void moveHand(Spine& s, bool left, vec2 d);                        // shift a hand by d; the shoulder stays, the elbow follows
-struct Light { double ang = 140, amt = 0.8, body = 0.3; Rgba skin = "#fcf1de", shade = "#b4bfe6", bodyCol = "#4a5a8a"; double tip = 0; };  // ang = where the shade lies, degrees clockwise from the right
+struct Light { double ang = 140, amt = 0.8, body = 0.3; Rgba skin = "#fcf1de", shade = "#b4bfe6", bodyCol = "#4a5a8a"; double tip = 0; double round = 0; Rgba rim = "#ffcf6e", dusk = "#7f6fb0"; };  // ang = where the shade lies, degrees clockwise from the right
 /** Seen from above the head rolls toward us like the ball it is: this much of the angle, so that the face stays readable under the crown. */
 inline double headTip(double tip) { return std::min(0.62 * tip, 0.56); }
 enum class Layer { All, Body, Near };

@@ -25,6 +25,20 @@ struct Pull { double jaw = 0, slam = 0, time = 0, yaw = 0; double at(double a) c
   return r; } };
 static Pull pullOf(const Fig& f) { return {f.face.skin.jaw, f.slam, f.time, f.s.yaw}; }
 static void headPath(Canvas& c, const HeadCut& h, double yaw, const Pull& q = {}) { radial(c, [&](double a) { return headR(a, h, yaw) + q.at(a); }, 120); }
+static thread_local double limbRound = 0, limbAng = 0; static thread_local Rgba limbRim("#ffd98c");   // set by drawFigure: limbs know nothing of the light otherwise
+/** Volume on a ball or barrel: the far side sinks into dusk, a glow sits where the light lands, and the light from behind draws a crisp warm edge. Everything stays inside the path. */
+static void swell(Canvas& c, const Light& L, double rot, vec2 mid, double R, double dark, double shine, const std::function<void()>& path, double edge = 15) {
+  if (L.round <= 0) return; const double a = rad(L.ang - rot), k = L.round; const vec2 d{std::cos(a), std::sin(a)}; path(); clipped(c, [&] {
+    c.save(); c.globalCompositeOperation("multiply"); Gradient g = c.createRadialGradient(mid.x - d.x * R * 0.55, mid.y - d.y * R * 0.55, R * 0.5, mid.x - d.x * R * 0.55, mid.y - d.y * R * 0.55, R * 1.62);
+    g.addColorStop(0, rgba(L.dusk, 0)).addColorStop(0.28, rgba(L.dusk, dark * k * 0.12)).addColorStop(0.55, rgba(L.dusk, dark * k * 0.62)).addColorStop(0.8, rgba(L.dusk, dark * k)).addColorStop(1, rgba(L.dusk, dark * k * 0.8)); path(); c.fillStyle(Paint(g)); c.fill(); c.globalCompositeOperation("source-over");
+    if (shine > 0) { Gradient s = c.createRadialGradient(mid.x - d.x * R * 0.5, mid.y - d.y * R * 0.5, 0, mid.x - d.x * R * 0.5, mid.y - d.y * R * 0.5, R * 0.62); s.addColorStop(0, rgba(Rgba("#fff6e0"), shine * k)).addColorStop(1, rgba(Rgba("#fff6e0"), 0)); path(); c.fillStyle(Paint(s)); c.fill(); }
+    Gradient e = c.createRadialGradient(mid.x - d.x * R * 0.7, mid.y - d.y * R * 0.7, R * 1.2, mid.x - d.x * R * 0.7, mid.y - d.y * R * 0.7, R * 1.62); e.addColorStop(0, rgba(L.rim, 0)).addColorStop(0.45, rgba(L.rim, 0.95 * k)).addColorStop(1, rgba(L.rim, k)); if (edge > 0) { path(); paint(c, strokeInk(Paint(e), edge)); } c.restore(); });
+}
+/** The warm edge of hair: only where the hair is the outline of the head, never along the forehead. */
+static void hairEdge(Canvas& c, const Light& L, double rot, const Pts& p, const std::function<void()>& path, double low = 1) {   // low: 0 = no edge along the lower rim, where long hair hangs on
+  if (L.round <= 0 || p.size() < 3) return; const double a = rad(L.ang - rot); const vec2 d{std::cos(a), std::sin(a)}; Pts q = p; q.push_back(p.front()); path(); clipped(c, [&] {
+    for (size_t i = 0; i + 1 < q.size(); i++) { const vec2 A{q[i].x, q[i].y}, B{q[i + 1].x, q[i + 1].y}, m = (A + B) * 0.5; const double l = length(m), along = (m.x * d.x + m.y * d.y) / std::max(1.0, l), k = smoothstep(99, 104, l) * smoothstep(-0.1, 0.35, along) * lerp(low, 1, 1 - smoothstep(20, 50, m.y)); if (k > 0.02) line(c, {{A.x, A.y}, {B.x, B.y}}, rgba(L.rim, k * L.round), 15 * smoothstep(-0.1, 0.6, along)); } });
+}
 static void shadeHead(Canvas& c, const Light& L, double rot) {   // fills the current path (much cheaper than a clip and a big rectangle)
   double a = rad(L.ang - rot); vec2 d{std::cos(a), std::sin(a)};
   Gradient g = c.createRadialGradient(-d.x * 44, -d.y * 44, 88, -d.x * 44, -d.y * 44, 156);                       // soft shade: starts near the edge, deepest on the rim
@@ -85,7 +99,7 @@ static LockShape lockShape(const Lock& k, const Fig& f, double yaw, const Roof& 
 }
 static void drawLock(Canvas& c, const Hair& h, const Lock& k, const Fig& f, double yaw, const Light& L, double rot, const Roof& roof, vec2 side) {
   const Rgba ink(INK); const LockShape s = lockShape(k, f, yaw, roof); if (s.p.empty()) return; auto path = [&] { curve(c, s.p); };
-  thickness(c, side * 0.25, rot, [&] { path(); paint(c, bothInk(ink, ink, 2 * THIN)); }); path(); paint(c, bothInk(ink, ink, 2 * THIN)); path(); paint(c, fillInk(Rgba(h.col))); path(); shadeHair(c, h, L, rot, 120);
+  thickness(c, side * 0.25, rot, [&] { path(); paint(c, bothInk(ink, ink, 2 * THIN)); }); path(); paint(c, bothInk(ink, ink, 2 * THIN)); path(); paint(c, fillInk(Rgba(h.col))); path(); shadeHair(c, h, L, rot, 120); swell(c, L, rot, {0, 0}, 104, 0.5, 0, path, 0);
   if (!k.shine.empty()) { curve(c, s.flat(project(k.shine, f, yaw, k.sway))); paint(c, fillInk(rgba(h.hi, 0.9))); }
   int n = 0; for (auto& r : k.strands) { Pts q = s.flat(project(r, f, yaw, k.sway)); double w = n++ % 2 ? 3.6 : 5.6; if (q.size() == 3) taper(c, {q[0].x, q[0].y}, {q[1].x * 2 - (q[0].x + q[2].x) / 2, q[1].y * 2 - (q[0].y + q[2].y) / 2}, {q[2].x, q[2].y}, w * 0.7, w, 0.6, ink); else penStroke(c, q, ink, w); }   // strands: heavy at the root, run out to nothing
 }
@@ -100,7 +114,7 @@ static void crownOf(Canvas& c, const Hair& h, const Fig& f, const Light& L, doub
 }
 static void drawHair(Canvas& c, const Hair& h, const HeadCut& cut, const Fig& f, const Light& L, double rot, const Roof& roof, vec2 side) {
   const Rgba ink(INK); double yaw = f.s.yaw; Pts cap = capShape(h, cut, yaw, f.s.pitch, f.hairUp, &f); auto path = [&] { poly(c, cap); };
-  path(); paint(c, bothInk(ink, ink, 2 * THIN)); path(); paint(c, fillInk(Rgba(h.col))); path(); shadeHair(c, h, L, rot, 105); path(); clipped(c, [&] {
+  path(); paint(c, bothInk(ink, ink, 2 * THIN)); path(); paint(c, fillInk(Rgba(h.col))); path(); shadeHair(c, h, L, rot, 105); swell(c, L, rot, {0, 0}, 104, 0.5, 0.34, path, 0); hairEdge(c, L, rot, cap, path, h.locks.empty() ? 1 : 1 - smoothstep(0.1, 0.5, -std::cos(yaw))); path(); clipped(c, [&] {
     if (h.dots > 0) { rng r(7); for (int i = 0; i < 150; i++) { double lon = -170 + r() * 340, y = -85 + r() * 110; vec3 w = turnHead(hairPoint(lon, y), yaw, f.s.pitch); if (w.z > 0 && r() < h.dots) ell(c, w.x, w.y, 1.7, 1.7, 0, fillInk(rgba(h.dark, 0.65))); } }
     for (auto& s : h.strands) { Pts q; for (auto& p : s) { vec3 w = turnHead(hairPoint(p.x, p.y), yaw, f.s.pitch); if (w.z > -10) q.push_back({w.x * 1.03, w.y * 1.03}); } if (q.size() > 1) penStroke(c, q, rgba(ink, 0.8 * (h.closeStrands.empty() ? 1 : 1 - f.close)), 3.4, 0.3); }
   });
@@ -124,7 +138,8 @@ static void drawHead(Canvas& c, const Cast& who, const Fig& f, const Light& L0) 
       poly(c, capShape(hair, who.cut, f.s.yaw, f.s.pitch, f.hairUp, &f)); paint(c, bothInk(ink, ink, 2 * THIN)); });
     thickness(c, side * LOCK, rot, [&] { if (hair.on) for (auto& k : hair.locks) if (!f.locksApart || !farLock(k, f)) { const Pts q = lockShape(k, f, f.s.yaw, k.behind ? Roof{} : roof).p; if (q.empty()) continue; curve(c, q); paint(c, bothInk(ink, ink, 2 * THIN)); } });
     for (auto& k : hair.locks) if (hair.on && (f.locksApart ? k.behind && !farLock(k, f) : farLock(k, f))) drawLock(c, hair, k, f, f.s.yaw, L, rot, {}, {});
-    headPath(c, who.cut, f.s.yaw, give); paint(c, bothInk(ink, ink, 2 * THIN)); headPath(c, who.cut, f.s.yaw, give); paint(c, fillInk(L.skin)); headPath(c, who.cut, f.s.yaw, give); shadeHead(c, L, rot);
+    headPath(c, who.cut, f.s.yaw, give); paint(c, bothInk(ink, ink, 2 * THIN)); headPath(c, who.cut, f.s.yaw, give); paint(c, fillInk(L.skin)); headPath(c, who.cut, f.s.yaw, give); shadeHead(c, L, rot); swell(c, L, rot, {0, 0}, 101, 0.82, 0.5, [&] { headPath(c, who.cut, f.s.yaw, give); });
+    if (L.round > 0 && hair.on) { headPath(c, who.cut, f.s.yaw, give); clipped(c, [&] { c.save(); c.globalCompositeOperation("multiply"); const Pts cap = capShape(hair, who.cut, f.s.yaw, f.s.pitch, f.hairUp, &f); for (double o : {4.0, 8.0, 12.0}) { c.save(); c.translate(0, o); poly(c, cap); paint(c, fillInk(rgba(L.dusk, 0.26 * L.round))); c.restore(); } c.restore(); }); }   // the hair stands off the forehead and throws a soft shade on it
     if (!hair.on || f.hairUp < 10) { double a = rad(L.ang - rot) + PI; Pts q; for (int i = 0; i <= 6; i++) { double b = a + (i / 6.0 - 0.5) * 1.1, r = headR(b, who.cut, f.s.yaw) - 7 - 2.5 * std::cos((i / 6.0 - 0.5) * PI); q.push_back({std::cos(b) * r, std::sin(b) * r}); } penStroke(c, q, Rgba("rgba(240,176,128,.55)"), 2.4, 0.05); }   // the light catches the edge of the paper. Under hair it does not show, so not when the hair moves up
     if (hair.on) drawHair(c, hair, who.cut, f, L, rot, roof, side);
     FaceView v; v.yaw = f.s.yaw; v.pitch = f.s.pitch; v.eyeX = who.eyeX; v.eyeY = who.eyeY; v.eyeS = who.eyeS; v.browY = who.browY; v.browTop = who.browTop; v.mouthY = who.mouthY; v.gaze = f.gaze; v.blink = f.blink; v.sweat = f.sweat; v.sweatSize = f.sweatSize; v.glassesAt = f.glasses; v.time = f.time; v.bold = f.bold; v.glasses = who.glasses; v.skin = L.skin; v.lift = std::fabs(f.hairLag) * -0.12; v.shades = f.shades; v.glint = f.glint; v.slam = f.slam; v.shadesHere = f.inHand <= 0; v.tip = L.tip;
@@ -191,7 +206,7 @@ static void drawBody(Canvas& c, const Cast& who, const Fig& f, const Light& L) {
   at(c, {.x = n.x, .y = n.y, .rot = f.s.lean}, [&] {
     auto outline = [&] { bodyPath(c, b); paint(c, bothInk(ink, ink, 2 * THIN * b.t / 5.6)); };
     thickness(c, inkSide(L, f.wall), f.s.lean, outline); outline(); bodyPath(c, b); paint(c, fillInk(Rgba(b.col)));
-    bodyPath(c, b); clipped(c, [&] { c.save(); Body d = b; if (b.low > 0) { c.translate(0, b.low * 0.85); c.scale(1, b.h / b.full); d.h = b.full; d.low = 0; } if (f.around && who.around) who.around(c, d, f.turn + std::asin(clamp(f.s.bodyYaw, -1.1, 1.1) * 46 / 68)); else if (who.outfit) who.outfit(c, d, f.s.bodyYaw); c.restore(); shadeBody(c, b, L, f.s.lean); if (f.belt) beltOnBody(c, b, f.beltDir); });
+    bodyPath(c, b); clipped(c, [&] { c.save(); Body d = b; if (b.low > 0) { c.translate(0, b.low * 0.85); c.scale(1, b.h / b.full); d.h = b.full; d.low = 0; } if (f.around && who.around) who.around(c, d, f.turn + std::asin(clamp(f.s.bodyYaw, -1.1, 1.1) * 46 / 68)); else if (who.outfit) who.outfit(c, d, f.s.bodyYaw); c.restore(); shadeBody(c, b, L, f.s.lean); if (L.round > 0) { c.save(); c.translate(0, b.h * 0.5); c.scale(1, b.h * 0.62 / b.wb); swell(c, L, f.s.lean, {0, 0}, b.wb, 0.72, 0.3, [&] { c.save(); c.scale(1, b.wb / (b.h * 0.62)); c.translate(0, -b.h * 0.5); bodyPath(c, b); c.restore(); }, 11); c.restore(); } if (f.belt) beltOnBody(c, b, f.beltDir); });
   });
 }
 
@@ -203,12 +218,16 @@ static void drawLimb(Canvas& c, const double p[LIMB][2], double w0, double w1, d
   if (std::fabs(w0 - w1) < 0.3) { Pts m; for (auto& a : q) m.push_back({a.x, a.y}); line(c, m, col, w0); }
   else { std::reverse(r.begin(), r.end()); l.insert(l.end(), r.begin(), r.end()); curve(c, l); paint(c, fillInk(col)); ell(c, q[0].x, q[0].y, w0 / 2, w0 / 2, 0, fillInk(col)); ell(c, q[LIMB - 1].x, q[LIMB - 1].y, w1 / 2, w1 / 2, 0, fillInk(col)); }
   if (hand > 0) { c.save(); c.transform(o.a, o.b, o.c, o.d, q[LIMB - 1].x, q[LIMB - 1].y); ell(c, 0, 0, hand, hand, 0, fillInk(col)); c.restore(); }   // always a true circle, also on the wheel
+  if (limbRound > 0) { const vec2 s{std::cos(limbAng), std::sin(limbAng)}; Pts m; for (int i = 0; i < LIMB; i++) { if (hand > 0 && length(q[i] - q[LIMB - 1]) < hand) break; const double w = lerp(w0, w1, i / double(LIMB - 1)); m.push_back({q[i].x + s.x * w * 0.3, q[i].y + s.y * w * 0.3}); } if (m.size() > 1) line(c, m, rgba(limbRim, 0.6 * limbRound), std::max(1.6, w0 * 0.17), false);
+    if (hand > 0) { const vec2 h = q[LIMB - 1]; Pts e; for (int i = 0; i <= 10; i++) { const double a = limbAng + (i / 10.0 - 0.5) * 2.3; e.push_back({h.x + std::cos(a) * hand * 0.72, h.y + std::sin(a) * hand * 0.72}); } penStroke(c, e, rgba(limbRim, 0.95 * limbRound), hand * 0.36, 0.1); Gradient g = c.createRadialGradient(h.x - s.x * hand * 0.4, h.y - s.y * hand * 0.4, 0, h.x - s.x * hand * 0.4, h.y - s.y * hand * 0.4, hand * 0.7); g.addColorStop(0, rgba(Rgba("#b08a86"), 0.6 * limbRound)).addColorStop(1, rgba(Rgba("#b08a86"), 0)); ell(c, h.x, h.y, hand * 0.9, hand * 0.9, 0, fillInk(Paint(g))); } }
 }
 /** Cloth round a limb from u0 to u1 (0..1 of its length). */
 static void tube(Canvas& c, const double a[LIMB][2], double u0, double u1, double w, const std::string& col, double far) {
   if (u1 - u0 < 0.02) return; double p[LIMB][2]; for (int n = 0; n < LIMB; n++) { const double u = lerp(u0, u1, n / double(LIMB - 1)) * (LIMB - 1); const int q = std::min(LIMB - 2, (int)u); for (int d = 0; d < 2; d++) p[n][d] = lerp(a[q][d], a[q + 1][d], u - q); }
   vec2 q[LIMB]; for (int i = 0; i < LIMB; i++) q[i] = {p[i][0], p[i][1]}; Pts l, r; for (int i = 0; i < LIMB; i++) { vec2 d = q[std::min(i + 1, LIMB - 1)] - q[std::max(i - 1, 0)]; const double m = std::max(1e-6, length(d)), h = lerp(w, w + 4, i / double(LIMB - 1)) / 2; l.push_back({q[i].x + d.y / m * h, q[i].y - d.x / m * h}); r.push_back({q[i].x - d.y / m * h, q[i].y + d.x / m * h}); }
   std::reverse(r.begin(), r.end()); l.insert(l.end(), r.begin(), r.end()); poly(c, l); paint(c, bothInk(mixHex(mixHex(Rgba(col), Rgba("#1d1420"), 0.12), Rgba("#3a3350"), 0.3 * far), Rgba(INK), 5));
+  if (limbRound > 0) for (int side : {-1, 1}) { Pts m; double on = 0; for (int i = 0; i < LIMB; i++) { const vec2 d = q[std::min(i + 1, LIMB - 1)] - q[std::max(i - 1, 0)]; const double n = std::max(1e-6, length(d)), h = lerp(w, w + 4, i / double(LIMB - 1)) / 2; const vec2 e{d.y / n * side, -d.x / n * side}; on += (e.x * std::cos(limbAng) + e.y * std::sin(limbAng)) / LIMB; m.push_back({q[i].x + e.x * (h - 3.4), q[i].y + e.y * (h - 3.4)}); }   // a sleeve or trouser leg is a pipe: warm edge on the far side with dusk beside it, a soft gloss on the near side
+    if (on > 0.05) { for (int j = 0; j < 4; j++) { const double u = 0.10 + 0.13 * j; Pts in; for (int i = 0; i < LIMB; i++) in.push_back({lerp(m[i].x, q[i].x, u), lerp(m[i].y, q[i].y, u)}); line(c, in, rgba(mixHex(Rgba(col), Rgba("#241a3a"), 0.6), 0.2 * limbRound), w * (0.12 + 0.1 * j), false); } line(c, m, rgba(limbRim, limbRound * smoothstep(0.05, 0.5, on) * (1 - 0.5 * far)), 2.6, false); } else if (on < -0.05) line(c, m, rgba(Rgba("#fff6e0"), 0.3 * limbRound), 2.6, false); }
 }
 static void drawLeg(Canvas& c, const Cast& who, const Fig& f, bool right, Rgba col, double far) { const auto* a = right ? f.s.legR : f.s.legL; drawLimb(c, a, 11.4, 11.4, 0, col); if (who.legLen > 0) tube(c, a, 0, who.legLen, 19, who.pantsCol, far);
   if (f.swap.on() && f.swap.kind == Swap::Pants && f.swap.v < PANTS_ON && f.swap.piece->legLen > 0) { const Cast& g = *f.swap.piece; const double k = ease(clamp((f.swap.v - 0.12) / (PANTS_ON - 0.12)), "inOut"), low = lerp(0.97, g.legLen, k); tube(c, a, lerp(0.93, 0, k), low, lerp(27, 19, k), g.pantsCol, far); } }   // pulled up from the ankles
@@ -308,6 +327,7 @@ static Fig tipped(Cast& who, Cast& piece, const Fig& f) {
   if (f.swap.on()) { piece = *f.swap.piece; shorten(piece, C, S); g.swap.piece = &piece; } return g;
 }
 void drawFigure(Canvas& c, const Cast& who, const Fig& f, const Light& L, Layer layer, bool bodyOn) {
+  limbRound = L.round; limbAng = rad(L.ang); limbRim = L.rim;
   if (f.tip > 0.01) { Cast w = who, piece; const Fig g = tipped(w, piece, f); Light M = L; M.tip = headTip(f.tip); c.save(); c.scale(1, 1 / std::cos(f.tip)); drawFigure(c, w, g, M, layer, bodyOn); c.restore(); return; }
   if (f.swap.on() && layer != Layer::Near) drawSwap(c, who, f, L, true); paintFigure(c, who, f, L, layer, bodyOn); if (f.swap.on() && layer != Layer::Near) drawSwap(c, who, f, L, false);
 }

@@ -1056,6 +1056,10 @@ def camera_report(s):
             span = (shakes[-1] - shakes[0] + 1) / 30
             notes.append(f"shakes from {shakes[0] / 30:.2f} to {shakes[-1] / 30:.2f} s" + (" (fine if something really hits there, once in a film)" if span <= 0.7 else ": too long"))
             good = good and span <= 0.7
+        jumps = [k for k in range(1, len(size) - 1) if size[k] > 8 and size[k] > 2.2 * max(size[k - 1], size[k + 1], 1)]  # one picture far away from both neighbours: a stop in the wrong place, not a move
+        if jumps:
+            notes.append(f"jumps at {jumps[0] / 30:.2f} s: one picture moves {size[jumps[0]]:.0f} px, the ones beside it do not")
+            good = False
         if longest > 13:
             notes.append(f"stands dead still for {longest / 30:.1f} s: give it a little creep")
             good = False

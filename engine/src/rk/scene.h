@@ -143,13 +143,14 @@ N bake(N root);
 
 // ================================================================== light, camera, world
 struct Tone { std::string col; double k; };
-struct FaceLight { std::string key = "#fcf1de", shade = "#b4bfe6"; double amt = 0.8, body = 0.3; std::string bodyCol = "#4a5a8a", cast = "#8f8fc4"; };
+struct FaceLight { std::string key = "#fcf1de", shade = "#b4bfe6"; double amt = 0.8, body = 0.3; std::string bodyCol = "#4a5a8a", cast = "#8f8fc4"; double round = 0; std::string rim = "#ffcf6e", dusk = "#7f6fb0"; };   // round 0..1: figures get volume, one side falls into dusk and a warm edge of light runs along it. roundPeople() in kit/light.h sets it
 /** Light preset. sun, amb (sky from above), side (on walls), bounce (from the ground) multiply the paint colour in linear light, before the film curve. */
 struct Look {
   std::string name = "day"; Tone sun{"#ffcb9d", 3.75}; double el = 13.8, az = 45.6; Tone amb{"#94a1ff", 0.993}, side{"#d8c7ff", 0.375}, bounce{"#ffb27e", 0.62};
   std::array<std::string, 3> sky{"#4068c8", "#527cde", "#a9bdec"}; double clouds = 0.8, dark = 0, stars = 0, moon = 0; std::optional<std::array<double, 4>> bank; std::string under = ""; double underK = 1;  // under: colour that lights the clouds from below (lava, a burning town)
   std::string fogCol = "#b9c6ea"; double fogNear = 70, fogFar = 420; double haze = 0, hazeLen = 75, hazeFrom = 0, hazeThin = 0, soft = 0;  /* haze > 0 replaces near/far: the most it hides (0.6 = 60 %) and the distance over which it builds up, starting hazeFrom metres away; hazeThin = how much of it is gone 50 m up; soft = how much far things lose their crisp edge, 0.3 = the house style */ double mist = 0, mistY = 0, mistH = 1.5, veil = 0;  /* low fog: strength per metre, ground height, how high it reaches; veil = how much of the sky the air covers */ double sat = 1.09, grey = 0, lamp = 1, expo = 1, bloom = 0.2, bloomAt = 2.2, vig = 0.1, ink = 0.75, lift = 0.045, ao = 1; bool interior = false;
   Tone back{"#ff5a30", 0}; vec3 backDir{-0.8, 0.4, -0.45};  // a second light from behind, without a shadow: draws a bright edge and a shine along bodies (glowing lava, a sunset, a neon sign behind somebody). k = 0: off
+  double lens = 0, lensAt = 4, lensKeep = 0.9;  // lens > 0: near and far things blur like behind a real lens (radius of the blur in % of the picture height, 0.9 = clear, 1.6 = strong). lensAt: metres from the camera that are sharp, lensKeep: metres before and behind it that stay sharp too. Figures at that distance stay crisp
   double deep = 0;  // 0..1: how much volume and depth the picture has (the set, not the figures): relief, gloss, dark corners, strong colours. deepLook() in kit/shine.h sets it
   double faceLight = 1;  // with rich lamps: how much they colour and shade the figures. 1 = fully (rooms), realLamps() takes 0.35 so that faces stay white
   double violet = 0;  // 0..1: how far shade leans to violet where neither sun nor lamp reaches. realLamps() sets 0.6

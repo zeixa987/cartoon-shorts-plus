@@ -163,6 +163,8 @@ Between shots: change the size of the picture clearly (whole figure, then face) 
 
 **One push, one peak.** From wide to close in one move that speeds up, is fastest once and slows down: `cameraPath`, or `mix(from, to, smoothstep(0, seconds, t))`. Never two moves in one shot, never a jitter to make it livelier. Let the move end on the key word, with what is at stake in the picture.
 
+**One camera, no cut.** For the hardest shot of a film (a crash, a fall, a chase) use `cameraFlight({stops})` from `kit/fly.h`: it goes through every stop without halting. Write the brief first: where it starts, what it follows, and what must be seen on which word, with its second; every such word is one stop. Three to five stops, at least 0.35 s apart. Beside something that drives: `chaseCam(path, offset)`, offset toward its nose so that it does not run out of the picture. The blow: `kicked(camera, {.at = hit, .power = 0.1})`. Afterwards `SHORT measure` must say "smooth" (a shake at the blow is fine); "jumps at" means a stop in the wrong place. Look at three pictures of the flight for poles, meters and branches that stand in the way.
+
 A shake, only for a real blow: add `0.02 * std::sin(47 * t) * std::exp(-6 * (t - hit))` to the position after the hit.
 
 ## Light and air
@@ -178,6 +180,7 @@ A shake, only for a real blow: add `0.02 * std::sin(47 * t) * std::exp(-6 * (t -
 | evening on the land | `golden` | `{0.7, 0.4, 0.5}` | `{.place = "field"}` |
 | office, room at night | `office`, `roomNight` | leave it | `{.place = "room"}`, then `roomLight` |
 
+- **More light.** A plain sunny shot looks flat next to the Ricks Clips ones. `brightDay(*w)` after sun and `breathe` (stronger sun, warm edge from behind, glow), `sunShafts(*w, {.at, .half, .high})` under trees, in barns, through windows. Night is deep blue and readable, never black: `brightNight(*w)` last of all, lamps and headlights glow against it (`cookbook/night_beams.cpp`, `cookbook/sun_shafts.cpp`). Not in a sad or foggy scene, and not in a shot that must match an older one.
 - `w->sun(...)` is the direction toward the sun. On the street keep its z negative: then the shop fronts are lit.
 - Call `breathe` after the look and the sun are set. `.strength = 1.4` is heavier, `0.6` lighter.
 - `w->lamps`: at most eight, `{place, hex("#ffb45e"), strength 0.7 to 3.5, reach in metres}`. Keep one a good metre away from white things, they burn out first.

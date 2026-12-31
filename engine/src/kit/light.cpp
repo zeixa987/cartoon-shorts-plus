@@ -1,0 +1,26 @@
+#include "light.h"
+namespace rk {
+void brightDay(World& w, double k) { Look& L = w.look; k = clamp(k, 0, 1.5); L.sun.k *= 1 + 0.22 * k; L.bloom *= 1 + 0.35 * k; L.back = {"#ffd07a", 0.9 * k}; const vec3 s = w.sunDir; L.backDir = normalize(vec3{-s.x * 0.8 - 0.15, 0.5, -std::fabs(s.z) - 0.35}); L.clouds = std::min(L.clouds, 0.7); }
+void roundPeople(World& w, double k, const std::string& rim, const std::string& dusk) { FaceLight& f = w.look.face; f.round = clamp(k, 0, 1); const color s = hex(w.look.sun.col); f.rim = !rim.empty() ? rim : s.b > s.r * 1.15 ? "#9cc4ff" : "#ffcf6e"; f.dusk = dusk; }
+void brightNight(World& w, double k) { Look& L = w.look; k = clamp(k, 0, 1.5); L.amb = {"#6f8cff", L.amb.k * (1 + 0.9 * k) + 0.25 * k}; L.side = {"#8a9cff", L.side.k + 0.32 * k}; L.sky = {"#0e1f66", "#2443a4", "#5a78cc"}; L.lift = std::max(L.lift, 0.04 * k); L.bloom *= 1 + 0.6 * k; L.expo *= 1 + 0.12 * k; L.vig *= 1 - 0.3 * std::min(1.0, k); }
+void sunShafts(World& w, ShaftOpt o) {
+  vec3 d = w.sunDir * -1.0; { double f = std::hypot(d.x, d.z); if (f < 1e-3) { d = {0.3, -1, 0}; f = 0.3; } const double steep = std::max(std::fabs(d.y), 0.84 * f); d = normalize(vec3{d.x, -steep, d.z}); }
+  static const Tex t = tex(256, 512, [](Canvas& c) { c.clear(); for (int j = 0; j < 512; j++) for (int i = 0; i < 256; i += 2) { const double x = (i + 1) / 128.0 - 1, y = j / 511.0, k = std::pow(std::max(0.0, 1 - x * x), 1.6) * smoothstep(0, 0.16, y) * (1 - smoothstep(0.45, 1.0, y)) * (0.75 + 0.25 * std::sin(x * 9 + 1)); c.fillStyle(rgba(Rgba("#ffffff"), k)); c.fillRect(i, j, 2, 1); } });
+  rng r(int(o.seed) * 71 + 3); const double len = o.high / -d.y * 1.12;
+  for (int i = 0; i < o.count; i++) { const double k = o.k * (0.22 + 0.24 * r()), wide = o.width * (0.55 + 0.95 * r()), f = r() * 6.28, sp = 0.35 + 0.3 * r(); const Mat m = uniqueMat(o.col, {.pattern = Pat::None, .side = Side::Double, .map = t, .opacity = k, .blend = Blend::Add, .depthWrite = false, .unlit = true, .fog = false});
+    N q = mesh(planeGeo(wide, len), m); q->cast = q->receive = false; q->dynamic = true; const vec3 foot = o.at + vec3{o.half.x * (2 * (i + 0.2 + 0.6 * r()) / o.count - 1), 0, o.half.y * (2 * r() - 1)}; const vec3 mid = foot - d * (len * 0.46); w.add(q);
+    w.lateTick([=](double t, World& W) { m->s.opacity = k * (0.78 + 0.22 * std::sin(t * sp * 2 + f)); vec3 z = W.cam.pos - mid; z = z - d * dot(z, d); if (length(z) < 1e-3) return; z = normalize(z); const vec3 y = d * -1.0, x = cross(y, z); mat4 M; const vec3 c[4] = {x, y, z, mid}; for (int a = 0; a < 4; a++) { M.m[a * 4] = c[a].x; M.m[a * 4 + 1] = c[a].y; M.m[a * 4 + 2] = c[a].z; } q->local = M; }); }   // each shaft turns round its own axis to the lens
+  const Mat dm = uniqueMat("#fff2c0", {.pattern = Pat::None, .blend = Blend::Add, .depthWrite = false, .unlit = true, .fog = false}); static const Geo g = sphereGeo(1, 6, 5);
+  for (int i = 0; i < o.dust; i++) { N q = mesh(g, dm); q->cast = q->receive = false; q->dynamic = true; w.add(q); const double R = 0.010 + 0.011 * r(), f = 6.28 * r(), v = 0.3 + 0.4 * r(); const vec3 a = o.at + vec3{o.half.x * 1.1 * (2 * r() - 1), 0.25 + 0.7 * o.high * r(), (o.half.y + 0.6) * (2 * r() - 1)};
+    w.tick([=](double t, World&) { q->pos = a + vec3{0.35 * std::sin(t * v + f), 0.22 * std::sin(t * v * 1.7 + f * 2), 0.2 * std::cos(t * v + f)}; const double k = R * (0.55 + 0.45 * std::sin(t * (2 + 3 * v) + f * 3)); q->scl = {k, k, k}; }); }
+}
+void headlightBeams(World& w, std::shared_ptr<Car> c, double k, double from, double to) {
+  static const Tex t = tex(8, 256, [](Canvas& q) { q.clear(); for (int j = 0; j < 256; j++) { const double u = 1 - j / 255.0; q.fillStyle(rgba(Rgba("#ffffff"), std::pow(1 - u, 1.7) * smoothstep(0, 0.02, u))); q.fillRect(0, j, 8, 1); } });
+  double nose = 0; std::function<void(N, const mat4&)> far = [&](N n, const mat4& M) { const mat4 W = M * n->matrix(); if (n->geo) for (auto& v : n->geo->v) nose = std::max(nose, W.point({v.p[0], v.p[1], v.p[2]}).x); for (auto& q : n->kids) far(q, W); }; far(c->body, {});
+  const double L = 7.5, X = nose - 0.12, Y = 0.64, Z = c->width / 2 - 0.36; const Mat m = uniqueMat("#fff0c4", {.pattern = Pat::None, .melt = 1, .side = Side::Double, .map = t, .opacity = 0.32 * k, .blend = Blend::Add, .depthWrite = false, .unlit = true, .fog = false});
+  static const Geo cone = gridGeo(28, 14, [=](double u, double v) { const double a = 2 * PI * u, r = lerp(0.07, 1.25, std::pow(v, 0.9)); return vec3{v * 7.5, r * 0.8 * std::sin(a) - 0.55 * v, r * std::cos(a)}; });
+  N g = group(); g->dynamic = true; for (int s : {-1, 1}) { N q = mesh(cone, m, {X, Y, s * Z}); q->cast = q->receive = false; q->order = 7; g->add(q); }
+  c->node->add(g); const size_t id = w.lamps.size(); if (id > 7) { fprintf(stderr, "headlightBeams(): there are already eight lamps\n"); exit(1); } w.lamps.push_back({{0, -50, 0}, hex("#ffe6a6"), 0, 15}); w.rich = true;
+  w.lateTick([=](double t, World& W) { const bool on = t >= from && t < to; g->visible = on; c->headlights(on ? k : 0); m->s.opacity = 0.32 * k * (1 + 0.04 * std::sin(t * 31)); const mat4 M = c->node->matrix(); W.lamps[id].at = M.point({X + 2.4, 0.95, 0}); W.lamps[id].k = on ? 3.2 * k : 0; });
+}
+}  // namespace rk

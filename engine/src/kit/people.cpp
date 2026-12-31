@@ -145,7 +145,7 @@ struct Acting {
 double boldFor(double px) { return 1 + 0.26 * smoothstep(1.35, 0.6, px); }
 /** How much of the fine drawing of the hair shows: nothing below 0.55 pixels a unit, all of it from 1 on. */
 double closeFor(double px) { return smoothstep(0.55, 1.0, px); }
-Light lightFrom(const FaceLight& F, double ang) { Light L; L.ang = ang; L.amt = F.amt; L.body = F.body; L.skin = Rgba(F.key); L.shade = Rgba(F.shade); L.bodyCol = Rgba(F.bodyCol); return L; }
+Light lightFrom(const FaceLight& F, double ang) { Light L; L.ang = ang; L.amt = F.amt; L.body = F.body; L.skin = Rgba(F.key); L.shade = Rgba(F.shade); L.bodyCol = Rgba(F.bodyCol); L.round = F.round; L.rim = Rgba(F.rim); L.dusk = Rgba(F.dusk); return L; }
 
 /** The part of the drawing plane a figure needs, in units. */
 struct Box { double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; void add(double x, double y, double r) { x0 = std::min(x0, x - r); x1 = std::max(x1, x + r); y0 = std::min(y0, y - r); y1 = std::max(y1, y + r); } double w() const { return x1 - x0; } double h() const { return y1 - y0; } };

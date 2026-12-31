@@ -343,3 +343,73 @@ std::shared_ptr<World> gusCloseShot() {
 
 RK_SCENE(two_people) { return joinShots({{"both", 1.8, bothShot}, {"max", 1.3, maxCloseShot}, {"gus", 1.5, gusCloseShot}}); }
 ```
+
+## car_crash: A crash you believe
+
+`crash` folds the end that is hit, hangs the bumper, throws the wheel, glass and paint, some of it past the lens, and leaves it all lying there. You move the car: fast until the blow, then a short shove back.
+The camera is one flight without a cut (`cameraFlight`): almost still while the car comes, then down to what is left. `kicked` adds the blow.
+
+```cpp
+RK_SCENE(car_crash) {
+  Film f; f.to = 4; auto w = f.world = std::make_shared<World>("cityDay"); w->sun({0.45, 0.85, -0.75}); breathe(*w, {.place = "city", .time = "morning"}); brightDay(*w); w->add(cityStreet());
+  const double T = 1.2; const vec3 lens{0.5, 1.6, 5.2};
+  auto red = w->keep(car({.type = "sedan", .col = "#c8202c"})); w->add(red->node); auto van = w->keep(car({.type = "van", .col = "#e8e4d8"})); w->add(van->node);
+  w->tick([=](double t, World&) { const double q = std::max(0.0, t - T), back = 1 - std::exp(-7 * q); red->put(t < T ? -2.45 - 15 * (T - t) : -2.45 - 0.35 * back, 0, 1.6, 0.10 * back); red->brakelights(t > T - 0.25); van->put(2.5 + 0.55 * back, 0, 1.6, PI + 0.07 * back); });
+  crash(*w, red, {.t = T, .at = {0, 0.65, 1.6}, .dir = {0.1, 0, 1}, .depth = 0.8, .wheel = 0, .wheelTo = {-0.6, 0, 3.3}, .lens = lens});
+  crash(*w, van, {.t = T, .at = {0, 0.65, 1.6}, .dir = {0.1, 0, 1}, .depth = 0.35, .bits = 40, .smoke = 0, .dust = 0, .seed = 2});
+  w->nearShadow = {{0, 0.5, 2.5}, 13};
+  w->camera = kicked(cameraFlight({{.t = 0, .p = {0.5, 1.75, 5.5}, .look = vec3{-1.2, 0.9, 1.6}, .fov = 74}, {.t = T, .p = {0.5, 1.65, 5.3}, .look = vec3{-0.3, 0.8, 1.6}, .fov = 74}, {.t = 2.1, .p = {1.5, 1.15, 4.7}, .look = vec3{-1.2, 0.75, 1.5}, .roll = 0.03, .fov = 60}, {.t = 4, .p = {1.1, 1.05, 4.4}, .look = vec3{-1.5, 0.8, 1.5}, .fov = 58}}), {.at = T, .power = 0.10});
+  return f;
+}
+```
+
+## night_beams: Headlights in the dark, camera on the car
+
+`brightNight` keeps the night blue and readable. `headlightBeams` makes the light of a car visible in the air and puts it on the road. `chaseCam` hangs behind something that moves and lags a little, so a start and a bend are felt.
+
+```cpp
+RK_SCENE(night_beams) {
+  Film f; f.to = 4; auto w = f.world = std::make_shared<World>("street"); breathe(*w, {.place = "city", .time = "night"}); w->add(cityStreet());
+  for (double x : {-8.0, 6.0, 20.0}) w->lamps.push_back({{x, 4.6, 6.0}, hex("#ffcf7a"), 1.6, 12}); wetGround(*w); realLamps(*w);
+  auto c = w->keep(car({.type = "sedan", .col = "#2f8f4e"})); w->add(c->node); auto at = [](double t) { return vec3{-9 + 1.1 * t * t, 0, 1.6}; };
+  w->tick([=](double t, World&) { const vec3 p = at(t); c->put(p.x, 0, p.z, 0); w->nearShadow = {p, 14}; }); headlightBeams(*w, c, 1.2, 0.5);
+  deepLook(*w); brightNight(*w); w->camera = chaseCam(at, {8.4, 1.15, 3.6}, {1.9, 0.75, 0}, 60);
+  return f;
+}
+```
+
+## sun_shafts: Sun that falls in shafts
+
+`sunShafts` after `brightDay`: light you can see, with dust that glitters in it. Under a tree, in a barn, through a window. Put the person where a shaft lands.
+
+```cpp
+RK_SCENE(sun_shafts) {
+  Film f; f.to = 4; auto w = f.world = std::make_shared<World>("golden"); w->sun({0.6, 0.62, 0.3}); breathe(*w, {.place = "field"}); brightDay(*w);
+  w->add(box({60, 0.4, 60}, {0, -0.2, -20}, surf("#5f8636", {.pattern = Pat::Grass}))); const Mat bark = surf("#7a5636", {.pattern = Pat::Wood});
+  w->add(mesh(cylinderGeo(0.42, 0.62, 5.2, 20), bark, {-1.7, 2.6, -1.2})); rng r(3); std::vector<Put> l; for (int i = 0; i < 260; i++) { const double a = r() * 6.28, q = std::sqrt(r()); l.push_back({{-1.7 + 3.9 * q * std::cos(a), 5.4 + 1.5 * r() - 0.8 * q, -1.2 + 2.6 * q * std::sin(a)}, 0.5 + 0.5 * r(), a, 0, hex(i % 3 ? "#4f9a34" : "#8ac840")}); } w->add(many(icoGeo(0.55, 1), surf("#ffffff"), l));
+  auto ivy = w->keep(std::make_shared<Actor>("ivy", ActorOpt{.at = {0.4, 0, 0.6}})); w->add(ivy->node); ivy->key({.t = 0, .dur = 0, .face = "content", .pose = "handOnHip"}).key({.t = 1.6, .dur = 0.25, .gaze = vec2{-0.5, -0.8}}); ivy->live(*w);
+  sunShafts(*w, {.at = {0, 0, 0.2}, .half = {3.0, 1.2}, .high = 5}); w->nearShadow = {{0, 1, 0}, 12};
+  w->camera = cameraFlight({{.t = 0, .p = {1.8, 1.0, 6.2}, .look = vec3{-0.3, 1.9, 0}, .fov = 60}, {.t = 2, .p = {0.9, 1.2, 5.0}, .look = vec3{0, 1.6, 0}, .fov = 58}, {.t = 4, .p = {0.1, 1.4, 3.9}, .look = vec3{0.3, 1.35, 0.4}, .fov = 55}});
+  return f;
+}
+```
+
+## lived_in_yard: A village yard, a soft background, a camera that arrives
+
+Houses with real tiles, trodden ground, shade of leaves, people with volume (`roundPeople`), and a lens that stays on the speaker (`lensOn`). Needs `#include "kit/yard.h"` after `kit.h`. Order matters: things, `leafShade`, `nearLeaves`, `sunShafts`, `deepLook`, `roundPeople`, camera, `lensOn`.
+
+```cpp
+RK_SCENE(lived_in_yard) {
+  Film f; f.to = 4; auto w = f.world = std::make_shared<World>("golden"); w->sun({0.45, 0.85, 0.6}); breathe(*w, {.place = "field", .time = "morning"}); w->look.sun.k *= 0.8;
+  w->look.amb.k *= 1.2; w->look.side.k *= 1.4; w->look.bloom *= 0.5;                             // porches lie in shade
+  w->add(box({30, 0.05, 26}, {0, -0.03, -3}, surf("#b08a5a", {.pattern = Pat::Dirt}))); w->add(villageHouse({.at = {-3.6, 0, -6.4}, .seed = 2})); w->add(villageHouse({.at = {4.7, 0, -7.0}, .wide = 6.4, .wall = "#e0b060", .foot = "#8a4a2c", .roof = "#a8482c", .shutter = "#3a7a4a", .seed = 5}));
+  w->add(liveGround({.at = {0, 0, 0.6}, .half = {6.5, 3.6}, .clear = {{-0.1, 0.7, 0.8}, {0.4, 2.4, 0.8}}}));
+  auto a = w->keep(std::make_shared<Actor>("leo", ActorOpt{.at = {-0.1, 0, 0.6}})); w->add(a->node);
+  a->key({.t = 0, .dur = 0, .face = "grin", .pose = "relaxed"}).key({.t = 1.0, .dur = 0.3, .ease = "back", .pose = "wave"}); a->live(*w);
+  const vec3 from{-2.3, 0.75, 6.4}, stop{0.1, 1.35, 4.35}, face{0, 1.2, 0.6};
+  leafShade(*w, {0, 0, 0.4}, {5, 3.4}, {{-0.1, 0.8, 0.9}}); w->add(nearLeaves(from, mix(face, stop, 0.12), 66, 0, 2)); sunShafts(*w, {.at = {-1.2, 0, -1.6}, .half = {2.6, 0.8}, .high = 5, .count = 7, .k = 0.4, .dust = 60});
+  w->nearShadow = {{0, 0.5, 0.5}, 9}; deepLook(*w, 0.75); roundPeople(*w);
+  w->camera = arriveAt(from, stop, face, 1.7); lensOn(*w, [=](double) { return face; });
+  return f;
+}
+```

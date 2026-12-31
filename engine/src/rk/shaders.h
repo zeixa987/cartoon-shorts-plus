@@ -50,7 +50,7 @@ void main(){ mat4 im = isInst ? M * inst : M; vec4 w = im * vec4(p, 1.0); mat3 m
 inline const char* MESH_FS = R"(
 in vec3 vWP, vWN, vPP, vPN, vCol, vOP, vON; in vec2 vUv; layout(location = 0) out vec4 o;
 uniform vec3 eye, col, inkCol, emitCol, sheen, sunK, up, side, low, shelterAt, shelterHalf; uniform vec2 pwh, off; uniform float rough, metal, inkK, joint, grime, emit, alphaTest, bump, bumpScale, duo, env, opacity, spec, lampN, melt; uniform vec3 backK, backDir, edgeK; uniform float real;
-uniform int pat, special; uniform bool hasMap, unlit, foggy, opaque; uniform sampler2D map; uniform vec4 lampP[8], lampC[8]; uniform vec3 castCol, mulCol, glowCol; uniform vec4 glowAt; uniform float fogK, relief; uniform bool rich; uniform sampler2D keyMap[8]; uniform mat4 keyM[8]; uniform int keyI[8];
+uniform int pat, special, stage; uniform bool hasMap, unlit, foggy, opaque; uniform sampler2D map; uniform vec4 lampP[8], lampC[8]; uniform vec3 castCol, mulCol, glowCol; uniform vec4 glowAt; uniform float fogK, relief; uniform bool rich; uniform sampler2D keyMap[8]; uniform mat4 keyM[8]; uniform int keyI[8];
 uniform sampler2D mirC[2], mirD[2]; uniform vec4 shine, mirP; uniform vec2 shineY, frame; uniform float soak, violet, undev, deep, faceK; // shine: strength, puddles, darkening, roughness. mirP: rain, number of heights, near, far
 float farOf(float z){ return 2.0 * mirP.z * mirP.w / (mirP.w + mirP.z - (z * 2.0 - 1.0) * (mirP.w - mirP.z)); }
 // rings of falling drops: which way the water tilts here
@@ -138,6 +138,7 @@ void main(){
     if (wet > 0.0) { vec2 tilt = (vec2(vn(vWP.xz * 3.1), vn(vWP.xz * 3.1 + 17.0)) - 0.5) * 0.030 * (1.0 - pool) * smoothstep(0.0, 0.3, shine.w); if (pat == 4) { vec2 id = floor(q / pwh); tilt += (vec2(h21(id + 2.0), h21(id + 8.0)) - 0.5) * vec2(0.014, 0.030) * (1.0 - pool); } if (mirP.x > 0.0) tilt += rings(vWP.xz) * 0.012 * mirP.x * mix(0.35, 1.0, pool) * (1.0 - smoothstep(5.0, 14.0, dist));
       vec2 uv = gl_FragCoord.xy / frame + tilt * min(2.5 / dist, 1.3); float ro = shine.w * mix(1.0, 0.5, pool), k = wet * mix(0.24, 0.95, pow(1.0 - max(dot(normalize(vWN), V), 0.0), 2.6)); vec3 m = lev == 0 ? mirrored(mirC[0], mirD[0], uv, ro) : mirrored(mirC[1], mirD[1], uv, ro); r = r * (1.0 - 0.8 * k) + m * k * 0.85; } }
   r += glow + emitCol * emit * (hasMap ? tc : vec3(1.0)); if (foggy) r = mix(r, fogCol, airAt(eye, vWP));
+  if (stage == 1 && !unlit) r = vec3(0.34) * (0.45 + 0.75 * max(dot(N, normalize(vec3(0.35, 0.85, 0.45))), 0.0)); else if (stage > 1 && !unlit) r = c * 0.85;
   o = vec4(r, opaque ? (inkK < 0.0 ? 0.06 : 0.0) : a); }  // ink < 0: a small mark keeps the pen away from it (embers, sparks)
 )";
 inline const char* DEPTH_VS = GLV R"(
@@ -234,8 +235,13 @@ vec3 one(vec2 p){ vec4 k = texture(t, p); float card = clamp(k.a, 0.0, 1.0); vec
   vec3 bl = texture(b1, p).rgb + texture(b2, p).rgb * 0.7 + texture(b3, p).rgb * 0.7; float glow; vec3 s = develop(c * expo, glow); float Y = dot(s, vec3(0.2126, 0.7152, 0.0722)); s = clamp(mix(vec3(Y), s, mix(sat, max(sat, 1.06), glow)), 0.0, 1.0);
   if (deep > 0.0) { vec3 e = sqrt(s); e = mix(e, e * e * (3.0 - 2.0 * e), 0.50 * deep) * (1.0 - 0.05 * deep); float m = max(e.r, max(e.g, e.b)), lo = min(e.r, min(e.g, e.b)), y = dot(e, vec3(0.2126, 0.7152, 0.0722)); e = max(mix(vec3(y), e, 1.0 + deep * 0.20 * (1.0 - (m - lo))), 0.0); e += deep * vec3(0.010, -0.006, 0.030) * (1.0 - smoothstep(0.0, 0.45, y)); e *= mix(vec3(1.0), vec3(1.035, 1.0, 0.94), deep * smoothstep(0.35, 0.85, y)); s = e * e; }  // darker darks, fuller colours, warm lights against cool shade
   c = mix(s, c, card); c = 1.0 - (1.0 - clamp(c, 0.0, 1.0)) * exp(-bl * bloomK * mix(1.0, 0.45, card)); return enc(clamp(c, 0.0, 1.0)); }
+uniform vec3 lens;
+float blurAt(vec2 p){ float z = 1.0 / max(iz(tD, p), 1e-5), d = max(abs(z - lens.y) - lens.z, 0.0); return lens.x * (z > lens.y ? d / (d + lens.y * 0.8) : min(1.6 * d / max(z, 0.2), 2.2)); }
+/** Every point spreads over a disc as large as it is out of focus. What is sharp never smears into what is not; blurred things near the lens lie over everything. */
+vec3 throughLens(vec2 p, vec3 sharp){ float me = blurAt(p), zMe = iz(tD, p), R = me; vec2 a = vec2(px.x / px.y, 1.0); for (int i = 0; i < 32; i++) { vec2 q = p + vogel(i, 32.0, 0.4) * a * lens.x * 2.2; if (iz(tD, q) > zMe) R = max(R, blurAt(q)); } if (R < px.y * 0.7) return sharp;
+  float turn = 6.2832 * fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))), n = 1.0, m = 0.0; vec3 s = sharp, f = vec3(0.0); for (int i = 0; i < 56; i++) { vec2 o = vogel(i, 56.0, turn) * R, q = p + o * a; float d = length(o), c = blurAt(q), zq = iz(tD, q); bool front = zq > zMe * 1.02; float w = smoothstep(d - px.y, d + px.y, front ? c : me); if (w <= 0.0) continue; vec3 k = one(q); if (front) { f += k * w; m += w; continue; } w *= 1.0 + 1.5 * smoothstep(0.75, 1.0, min(k.r, min(k.g, k.b))); s += k * w; n += w; } return mix(s / n, f / max(m, 1e-3), clamp(m / 56.0, 0.0, 1.0)); }
 void main(){ vec2 h = px * (0.25 + soft * smoothstep(20.0, 110.0, 1.0 / max(iz(tD, vUv), 1e-5)));  // far things a touch softer
-  vec2 at = shiver(vUv); vec3 c = 0.25 * (one(at + h) + one(at - h) + one(at + vec2(h.x, -h.y)) + one(at + vec2(-h.x, h.y))); c += lift * pow(1.0 - c, vec3(7.0)); vec2 q = vUv - 0.5; c *= 1.0 - vig * smoothstep(0.25, 0.75, dot(q, q) * 1.6); c = mix(c, vec3(1.0), flash); c *= fade;
+  vec2 at = shiver(vUv); vec3 c = 0.25 * (one(at + h) + one(at - h) + one(at + vec2(h.x, -h.y)) + one(at + vec2(-h.x, h.y))); if (lens.x > 0.0) c = throughLens(at, c); c += lift * pow(1.0 - c, vec3(7.0)); vec2 q = vUv - 0.5; c *= 1.0 - vig * smoothstep(0.25, 0.75, dot(q, q) * 1.6); c = mix(c, vec3(1.0), flash); c *= fade;
   if (capOn > 0.5 && vUv.y >= capR.y && vUv.y <= capR.w) { vec4 g = texture(tCap, vec2(vUv.x, 1.0 - (vUv.y - capR.y) / (capR.w - capR.y))); c = c * (1.0 - g.a) + g.rgb; } o = vec4(c, 1.0); }
 )";
 }  // namespace rk::glsl

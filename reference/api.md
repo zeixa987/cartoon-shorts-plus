@@ -94,6 +94,23 @@ Speed and pressure you can see: a shockwave over the road, dust from the wheels,
 - `struct Kick`: A blow to the camera at one moment and the shaking after it. Add kick(t) to the camera position and roll(t) to its roll.
 - `vec3 rumble(double t, double k = 1)`: Steady shaking inside a racing car: k = 0 none .. 1 rough.
 
+## engine/src/kit/crash.h, fly.h, light.h
+
+- `void crash(World& w, std::shared_ptr<Car> c, CrashOpt o)`: a car that is really wrecked. Fields: `t at dir side depth post bumper wheel wheelTo bits power lens close smoke dust ground seed`.
+- `CameraMove cameraFlight(std::vector<Stop> stops, double soft = 0.13)`: one smooth flight through all stops.
+- `CameraMove chaseCam(path, vec3 offset, vec3 look = {0, 0.8, 0}, double fov = 60, double lag = 0.22)`: hangs on something that moves.
+- `CameraMove kicked(CameraMove m, Kick k)`: the same camera with a blow in it.
+- `void brightDay(World& w, double k = 1)`, `void brightNight(World& w, double k = 1)`: a sunny day that shines, a night one can see in.
+- `void sunShafts(World& w, {.at, .half, .high, .count, .k, .width, .dust, .col, .seed})`: shafts of sun and glittering dust.
+- `void headlightBeams(World& w, std::shared_ptr<Car> c, double k = 1, double from = -1, double to = 1e9)`: beams in the air and light on the road. Uses one lamp.
+- `void roundPeople(World& w, double k = 1, std::string rim = "", std::string dusk = ...)`: figures with volume, called last. `w.look.lens`, `lensAt`, `lensKeep`: soft near and far, 0 = off.
+
+## engine/src/kit/yard.h (include it by hand)
+
+- `N villageHouse(HouseOpt o)`, `N liveGround(GroundOpt o)`, `void leafShade(World& w, vec3 at, vec2 half, clear, double k = 1, int seed = 5)`, `N nearLeaves(vec3 eye, vec3 look, double fov = 48, int side = 0, int seed = 1)`.
+- `void lensOn(World& w, who, double k = 0.9, double keep = 0.8)`: the lens stays sharp on a person, after the camera is set.
+- `CameraMove arriveAt(vec3 from, vec3 stop, vec3 face, double seconds = 1.6, double fov = 48, double begin = 0)`: arrives and settles in front of a speaker.
+
 ## engine/src/kit/car.h
 
 Cars: body, wheels, glass, lights, full cabin with a moving steering wheel, and the driver's seat position.

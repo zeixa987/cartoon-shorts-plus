@@ -8,7 +8,7 @@ A skill for Claude Code that makes animated vertical Shorts. You describe the sc
 
 ## Set it up
 
-1. Download `cartoon-shorts-plus.zip` from **Releases** on this page, unzip it, and put the folder `cartoon-shorts-plus` into `~/.claude/skills/`. On Windows that is `C:\Users\<your name>\.claude\skills\`.
+1. Click the green **Code** button on this page, then **Download ZIP**. Unzip it, rename the folder `cartoon-shorts-plus-main` to `cartoon-shorts-plus`, and put it into `~/.claude/skills/`. On Windows that is `C:\Users\<your name>\.claude\skills\`. This is always the newest version.
 2. Start Claude Code in the folder where your films should go.
 3. Say: "Check whether everything for cartoon shorts is installed."
 
@@ -39,6 +39,18 @@ You may pass this skill on. Keep `CREDITS.md` with it: the licences ask for that
 | `shelf/` | things made for one film and kept for all, and your own colours if you taught them. Copy this folder over when you replace the skill by a newer one |
 | `scripts/short.py` | the one command behind everything |
 | `engine/` | the engine: light, people, street, cars, air, and the fonts with their licence |
+
+## New in 1.1
+
+- **Figures with volume:** one call, `roundPeople`, gives every person a shaded side and a warm edge of light, blue at night. The drawn look stays.
+- **A lens:** things close by and far away go soft, the speaker stays sharp.
+- **Lived-in places:** village houses with single tiles and things on the porch, trodden ground, leaves and their shade.
+- **Camera flights:** one move through several stops, a camera that chases, one that arrives, one that gets a blow.
+- **More light:** sunny days that shine, nights one can see in, shafts of sun, headlights in the dark.
+- **Real wrecks:** cars that fold, lose a wheel and leave everything lying there.
+- `measure` now finds single pictures that jump.
+
+All of it is off until a film asks for it, so older films look as before. Examples: `cookbook/lived_in_yard.cpp`, `car_crash.cpp`, `night_beams.cpp`, `sun_shafts.cpp`.
 
 ## Good to know
 

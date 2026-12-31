@@ -18,6 +18,20 @@ An effect looks pasted on when the light does not come from it. The usual mistak
 10. Things that are not painted cardboard: take `stuff("gold")`, `stuff("scales", "#1c8f7a")`, `stuff("rock", "", {.wet = true})` and leave the numbers alone. They were checked against Blender once, need no comparison per object, and a sunset or lava draws an edge on them by itself. Only for something not in the list set it by hand: `.rough = 0.3`, `.env = 0.1` to 0.15 (more turns colours muddy), `.relief` 0.02 on small patterns (more glitters when it moves). Then `w->look.back = {"#ff4a24", 2.4}`: a light from behind that draws a bright edge along the body, from `look.backDir`. Compare a close still with a photo.
 11. Eight lamps at most. A long jet of `fire` takes four, a small fire one, `explode` one, `lightning` one.
 
+## A crash (`kit/crash.h`)
+
+`crash(*w, car, {.t, .at, .dir, .side, .depth, .post, .wheel, .wheelTo, .lens})` folds the end that is hit, hangs the bumper, throws glass, paint and a wheel, lets smoke climb out of the bonnet. Full example: `cookbook/car_crash.cpp`.
+
+What makes a wreck believable, looked at frame by frame in the Ricks Clips Shorts about cars:
+
+1. The car is one car: same colour before and after, dented paint only a little duller. It drives until the blow and is thrown back 0.2 to 0.6 m after it. Both cars get their own `crash`, the heavier one less `depth`.
+2. Metal folds in two pictures, not slowly. Edges are sharp, flat faces between them. Nothing bends like cloth.
+3. Something large comes loose: bumper on one end, a wheel, a panel. A few pieces pass close to the lens (`.lens`).
+4. **What fell stays lying there** until the end of the shot and in every later shot of that place.
+5. The camera goes in right after the blow, in one flight, and ends on what broke. The driver's face can be seen behind the glass: eyes first, then the mouth.
+6. A bump in traffic: `.depth = 0.35, .side = "rear"`, no smoke. Into a tree or pole: `.depth = 1.3, .post = 0` (0 = middle of that end).
+7. People are neither in the way nor hurt on screen: they duck, stare, or do not even look.
+
 ## Which effect, which way
 
 | You want | Do | Close to Blender? |
@@ -40,6 +54,10 @@ An effect looks pasted on when the light does not come from it. The usual mistak
 | water poured or splashing | `simulate pour` or `splash` | the movement yes, looks like paint, not like glass |
 | flag, cape | `simulate flag` or `cape` | yes |
 | anything else that Blender can move | `simulate object --blend file.blend --object name` | the movement yes |
+| car crash, wreck, bump | `crash` in `kit/crash.h` | yes |
+| shafts of sun through leaves or a window, glittering dust | `sunShafts` in `kit/light.h` | yes |
+| headlights in the dark | `headlightBeams` in `kit/light.h` | yes |
+| day that turns to night in one shot | `dayCycle(*w, seconds, 15, 20)` in `kit/day.h`: a mirror, a window, somebody who waits | yes |
 | wet road, puddles, polished floor | `wetGround(*w)`, `polishedFloor(*w)` in `kit/shine.h` | yes, mirrors people, houses and lamps. Not the fire and smoke of `Volume`: give those a lamp |
 | glossy metal | `w->rich = true`, `.metal`, low `.rough`, `.env` | shows the sky and the lamps, not the neighbours |
 | clear glass, a mirror, a glass of water | `.opacity = 0.25`, `.env = 0.8`, or paint the reflection | no. Say so, or avoid the close-up |
@@ -97,3 +115,21 @@ What differs there: patterns the engine paints by formula become plain, clouds i
 2. Is there anything bright that no light reaches?
 3. Does the fire go from a yellow core over orange to red edges, not one yellow patch? Lower `.bright` to 0.8.
 4. Look at three pictures 0.1 s apart: it must move, not flicker.
+
+## Figures with volume
+
+`roundPeople(w, k)` (kit/light.h), called last: one side of head, hair, clothes and hands sinks into dusk, a warm edge of light runs along it, the hair shades the forehead. Shape and white skin stay. Off by default (0), so older films do not change. Use it for all people of a film or for none. The edge is warm in the sun and moon blue under a blue light by itself; give `rim` to force a colour, for example near a fire. Checked on hats, long hair, side, back and at night. Example: `cookbook/lived_in_yard.cpp`.
+
+## A lens: near and far go soft
+
+`w->look.lens = 0.9; w->look.lensAt = 3.75; w->look.lensKeep = 0.75;` (blur in % of the picture height, metres from the camera that are sharp, metres round it that stay sharp). Off (0) by default. Set lensAt to the distance camera to speaker, and again when the camera moves. Works best with three layers: a leaf or post close to the lens, the people, houses behind. Tried in motion too: smooth; costs about a third more render time (4 s of film: 39 s without, 53 s with, on built-in graphics). Example with worked ground, dappled shade and tiles: `cookbook/lived_in_yard.cpp`.
+
+## A lived-in yard and a camera that arrives (kit/yard.h, include it by hand)
+
+- `villageHouse({.at, .turn, .wide, .wall, .foot, .roof, .shutter, .seed, .close})`: every tile a shape of its own, framed windows with shutters, curtains and flower boxes, stains, plaster off the bricks, porch with kettle, sandals, firewood, bird cage. `.close = false` further back.
+- `liveGround({.at, .half, .clear})`: trodden patches, cracks, pebbles, twigs, dry leaves, grass in clumps. `clear` = {x, z, radius} where people stand.
+- `leafShade(w, at, half, clear)`: spots of shade; keep the speaker in `clear`. `nearLeaves(eye, look, fov)`: give it the place where the camera STARTS, otherwise leaves hang free in the air.
+- `w->camera = arriveAt(from, stop, face, seconds)` then `lensOn(*w, who)`: low from the side, past the leaves, slight lean, slow stop in front of the speaker. Roll is in radians everywhere. Use it for the first shot of a place and at turns of the story, not in every shot.
+- Porches lie in shade: raise `look.amb.k` by 1.25, `side.k` by 1.6, `bounce.k` by 1.5.
+- Order: things, leafShade, nearLeaves, sunShafts, deepLook, roundPeople, camera, lensOn. Working example: `cookbook/lived_in_yard.cpp`.
+- The ideas (a frame and small contents for every object, focus that follows the speaker, late soft stop) were learned by reading NoCodeHack's animation-engine; the code is our own.
