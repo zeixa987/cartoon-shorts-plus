@@ -1166,6 +1166,7 @@ def make_film(a, half):
     shots = s.shots()
     if not half:
         check_bodies(s)
+        check_plain(s, size)
     target = s.out / (s.stem + ("_preview" if half else "") + ".mp4")
     target.parent.mkdir(parents=True, exist_ok=True)
     # What this run really renders, for a progress page: only these shots count, pictures from an earlier run do not.
@@ -1288,6 +1289,92 @@ def check_bodies(s):
     if left:
         told = lambda k, v: f"  {k}: the thing taken away in the shot {k.split()[2]} stands in its old place again" if again(k) else f"  {k}: the thing in the hand is cut by something solid, {v * 100:.0f} cm wide" if k.endswith(" holds") else f"  {k}: {v * 100:.0f} cm of the body inside something"
         stop("Not rendered.\n" + "\n".join(told(k, v) for k, v in left) + f"\nRun touch, look at sheet_touch.jpg and move the person or the thing. Sitting is no excuse: the engine keeps a seated body behind the edge of the table.\nOnly what you have LOOKED at and what nobody can see goes into {ok.name}, one line each, the words before the colon: shot who   # why. For a thing that was really put back, name the first shot where it stands there again; the later ones follow.")
+
+
+DEAD, ONE_COLOUR, NO_TEXTURE = 0.03, 0.5, 5.0  # a plain set, in its lower two thirds: this much without any grain, line or pattern AND this much in one single colour. Or: this many percent of the picture is ONE untextured surface
+
+
+def plainness(picture):
+    """How empty a set looks: of the lower two thirds, the share of 18 x 18 pixel fields with nothing in them (picture 540 wide), and the share that is one colour. Measured on a rejected farm (red barn, bare lawn) against approved village sets: either number alone also hits a softened background or a clear sky, both together only the bare set."""
+    r = run(["ffmpeg", "-v", "error", "-i", picture, "-filter_complex", "[0:v]split[a][b];[a]scale=540:-2:flags=area,format=gray[g];[b]scale=64:-2:flags=area,format=rgb24[c]", "-map", "[g]", "-frames:v", "1", "-f", "rawvideo", "pipe:1", "-map", "[c]", "-frames:v", "1", "-f", "rawvideo", "pipe:2"], capture_output=True)
+    g, c = r.stdout, r.stderr
+    if r.returncode or not g or not c:
+        stop(f"FFmpeg could not read {picture}")
+    W, H, empty, fields = 540, len(g) // 540, 0, 0
+    for top in range(H // 54 * 18, H // 18 * 18, 18):  # the sky may be clear
+        rows = [g[y * W:(y + 1) * W] for y in range(max(0, top - 1), min(H, top + 19))]
+        for left in range(0, W, 18):
+            a, b, much, n = max(1, left), min(W - 1, left + 18), 0, 0
+            for k in range(1, len(rows) - 1):
+                u, m, d = rows[k - 1], rows[k], rows[k + 1]
+                much += sum(abs(4 * m[x] - m[x - 1] - m[x + 1] - u[x] - d[x]) for x in range(a, b)); n += b - a
+            empty += much < n; fields += 1
+    lin = [v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in range(256)]
+    f = lambda v: v ** (1 / 3) if v > 0.008856 else 7.787 * v + 16 / 116
+    lab = []
+    for k in range(len(c) // 192 // 3 * 192, len(c) - 2, 3):
+        q, w, e = lin[c[k]], lin[c[k + 1]], lin[c[k + 2]]
+        x, y, z = f((0.4124 * q + 0.3576 * w + 0.1805 * e) / 0.95047), f(0.2126 * q + 0.7152 * w + 0.0722 * e), f((0.0193 * q + 0.1192 * w + 0.9505 * e) / 1.08883)
+        lab.append((116 * y - 16, 500 * (x - y), 200 * (y - z)))
+    most = max(sum((l - L) ** 2 + (a - A) ** 2 + (b - B) ** 2 < 36 for l, a, b in lab) for L, A, B in lab[::11])
+    return empty / fields, most / len(lab)
+
+
+def plain_look(s, size=None):
+    """Two pictures of every shot, measured, and one sheet of all of them to look at."""
+    shots, times, names = s.shots(), [], []
+    for q in shots:
+        for part in (0.25, 0.75):
+            times.append(f"{q[0]}:{(q[2] - q[1]) * part:g}"); names.append(q[0])
+    w, h = (int(v) for v in size.split("x")) if size else (1080, 1920)
+    folder = s.out / "plain"
+    made = take_stills(s, times, [f"{n}_{k % 2}" for k, n in enumerate(names)], False, folder, f"{w // 4 * 2}x{h // 4 * 2}" if size else None)
+    with concurrent.futures.ThreadPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
+        found = list(pool.map(plainness, made))
+    each = {q[0]: [sum(v) / 2 for v in zip(*found[2 * k:2 * k + 2])] for k, q in enumerate(shots)}
+    raw, naked, k = s.call(["bare", s.name, ",".join(times)] + (["--size", size] if size else [])), {}, -1
+    for l in raw.splitlines():  # surfaces that are nothing but a colour: "#a51c1c 21.0 30 40 9.8"
+        if l.startswith("at "):
+            k += 1
+        elif float(l.split()[1]) >= NO_TEXTURE:
+            c, share, x, y, far = l.split()
+            old = naked.setdefault(names[k], {}).get(c)
+            naked[names[k]][c] = max(old or [0], [float(share), float(x), float(y), float(far)])
+    width = 230 if h > w else 420
+    height = round(width * h / w / 2) * 2
+    with scratch() as tmp:
+        for k, m in enumerate(made):
+            shutil.copyfile(m, os.path.join(tmp, f"{k:04d}.png"))
+        frames = raw_frames(["-framerate", FPS, "-i", os.path.join(tmp, "%04d.png")], width, height)
+    write_sheet(frames, names, width, height, 8 if h > w else 4, folder / "sheet_plain.jpg")
+    for m in made:
+        m.unlink(missing_ok=True)
+    (folder / "plain.json").write_text(json.dumps({"key": body_key(s) + (size or ""), "each": each, "naked": naked}), encoding="utf-8")
+    return {"each": each, "naked": naked}
+
+
+def check_plain(s, size=None, gate=True):
+    """The final render does not start on a bare set."""
+    f, ok = s.out / "plain" / "plain.json", s.src.with_name(s.stem + "_plain_ok.txt")
+    known = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    if known.get("key") != body_key(s) + (size or "") or not gate:
+        print("Looking whether a set is bare (once for every change of the scene) ...")
+        known = plain_look(s, size)
+    fine = {l.split("#")[0].strip() for l in ok.read_text(encoding="utf-8").splitlines()} if ok.exists() else set()
+    bare = [(n, v) for n, v in known["each"].items() if v[0] >= DEAD and v[1] >= ONE_COLOUR and n not in fine and "all" not in fine]
+    naked = [(n, c, v) for n, q in known.get("naked", {}).items() if n not in fine and "all" not in fine for c, v in q.items() if f"{n} {c}" not in fine]
+    told = "\n".join(f"  {n}: the surface {c} has no texture and fills {v[0]:.0f} % of the picture ({v[1]:.0f} % from the left, {v[2]:.0f} % from the top, {v[3]:.0f} m away)" for n, c, v in naked)
+    if not gate:
+        for n, v in known["each"].items():
+            print(f"  {n:<14} empty {v[0] * 100:3.0f} %   one colour {v[1] * 100:3.0f} %" + ("   BARE" if (n, v) in bare else "   look" if v[0] >= DEAD and v[1] >= ONE_COLOUR / 2 else ""))
+        print(("\nNO TEXTURE\n" + told + "\nGive it the material it is made of: oldBoards, oldBricks (kit/yard.h), stuff(...), or a pattern.") if naked else "\nEvery big surface has a texture.")
+        print(f"\nLook at {s.out / 'plain' / 'sheet_plain.jpg'}: the numbers only find the worst. Every place needs things in front, in the middle and behind, and a ground with stones, grass, tracks or tiles.\n")
+    elif bare or naked:
+        stop("Not rendered: bare sets.\n" + told + ("\n" if naked and bare else "") + "\n".join(f"  {n}: {v[1] * 100:.0f} % of the ground and what stands on it is one flat colour" for n, v in bare) + f"\nLook at {s.out / 'plain' / 'sheet_plain.jpg'}. Every surface shows what it is made of: oldBoards and oldBricks (kit/yard.h), stuff(...), Pat::Wood, Planks, Brick, Cloth, Dirt, Grass, never a bare colour. Give the ground things lying on it (liveGround), put something close to the lens and something lived-in behind, or use a set that was made before.\nOnly what is MEANT to be empty (a film laid over another picture, a black pause) goes into {ok.name}, one shot name a line and why: name   # why. For one surface: name #colour. The word all stands for the whole film.")
+
+
+def cmd_plain(a):
+    check_plain(Scene(a.scene), a.size, gate=False)
 
 
 def cmd_touch(a):
@@ -1558,6 +1645,7 @@ def main():
     q = add("blender", cmd_blender, "one picture of a film drawn by Blender: to compare, or for a still that may take a minute"); q.add_argument("scene"); q.add_argument("time", help="1.5 or walk:0.4"); q.add_argument("--full", action="store_true"); q.add_argument("more", nargs="*", help="after --: options of scripts/blender/render.py")
     q = add("simulate", cmd_simulate, "let Blender work out water, cloth or sea, for BakedShape"); q.add_argument("kind", choices=["pour", "splash", "flag", "cape", "sea", "object"]); q.add_argument("out", help="name.shape, next to the scene"); q.add_argument("--seconds", type=float, default=3); q.add_argument("--detail", type=int, default=64); q.add_argument("--size", type=float, default=2, help="metres"); q.add_argument("--blend", help="your own .blend file, for object"); q.add_argument("--object", default="")
     q = add("touch", cmd_touch, "find people and moving things that go through something"); q.add_argument("scene"); q.add_argument("--every", type=float, default=0.2, help="seconds between two looks"); q.add_argument("--most", type=int, default=15)
+    q = add("plain", cmd_plain, "find bare sets: empty ground, one flat colour"); q.add_argument("scene"); q.add_argument("--size", help="1920x1080 for a lying video")
     q = add("shelf", cmd_shelf, "things kept for every film: list them, or add one"); q.add_argument("what", nargs="?", choices=["list", "add"], default="list"); q.add_argument("file", nargs="?"); q.add_argument("--again", action="store_true", help="replace the one that is there")
     q = add("grade", cmd_grade, "learn the person's colours from one still they changed, for every film from now on"); q.add_argument("before", nargs="?"); q.add_argument("after", nargs="?"); q.add_argument("--to", help="only for the films in this folder"); q.add_argument("--off", action="store_true")
     q = add("review", cmd_review, "pack pictures and questions for somebody who did not build the film"); q.add_argument("scene")

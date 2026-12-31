@@ -14,7 +14,7 @@ const std::map<std::string, Kind>& kinds() {
     // made by people
     {"carPaint", {"#a81c1c", .16, 0, .15}}, {"plastic", {"#d8392c", .3, 0, .06}}, {"rubber", {"#2a2a2a", .66, 0, .04}}, {"porcelain", {"#e0e0dd", .15, 0, .12}},        // *
     {"terracotta", {"#c47f5d", .95, 0, 0, Pat::Paint, 1, 0, 0, "", 0, .2, 30}}, {"clay", {"#8a6055", .5, 0, .03}}, {"concrete", {"#bdbdbd", .8, 0, 0, Pat::Dirt, 1, 0, 0, "", 0, .25, 24}},                    // *
-    {"brick", {"#8c5746", .95, 0, 0, Pat::Brick, .24, .08, 0, "", .72}}, {"asphalt", {"#3a3938", .8, 0, 0, Pat::Asphalt}}, {"paper", {"#e6ebf2", .8, 0, 0}},        // *
+    {"brick", {"#8c5746", .95, 0, 0, Pat::Brick, .24, .08, 0, "", .72}}, {"oldBrick", {"#a4513a", .95, 0, 0, Pat::OldBrick, .24, .085, .010}}, {"oldBoards", {"#a5342a", .85, 0, 0, Pat::Boards, .19, 2.4, .008, "", .8}}, {"asphalt", {"#3a3938", .8, 0, 0, Pat::Asphalt}}, {"paper", {"#e6ebf2", .8, 0, 0}},        // *
     {"cardboard", {"#a07e5d", .75, 0, 0}},                                                                                                                              // *
     {"cloth", {"#3f62a8", .9, 0, 0, Pat::Cloth, .02, 0, 0, "#1c1e24"}}, {"velvet", {"#7a1430", .95, 0, 0, Pat::None, 1, 0, 0, "#8a4a5a"}}, {"leather", {"#6b3a22", .42, 0, .06, Pat::Leather}},
     // from nature

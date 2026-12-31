@@ -64,7 +64,7 @@ using Tex = std::shared_ptr<Texture>;
 /** tex(512, 256, [](Canvas& c) { ... }) */
 Tex tex(int w, int h, const std::function<void(Canvas&)>& draw, bool repeat = false);
 
-enum class Pat : int { None, Paint, Block, Brick, Paving, Speckle, Siding, Blinds, Grate, Planks, Grass, Asphalt, Dirt, Rock, Metal, Chrome, Gravel, Leather, Perf, Scales, Cloth, Wood, Marble };
+enum class Pat : int { None, Paint, Block, Brick, Paving, Speckle, Siding, Blinds, Grate, Planks, Grass, Asphalt, Dirt, Rock, Metal, Chrome, Gravel, Leather, Perf, Scales, Cloth, Wood, Marble, Boards, OldBrick };
 enum class Side : int { Front, Back, Double };
 enum class Blend : int { Opaque, Alpha, Add, Multiply, Card };  // Card = drawn figure: covers and marks the picture so ink, AO and grading leave it alone
 /** Everything a surface can be. Fields left out keep these defaults. Patterns are drawn in world metres, so no uv work: w, h = size of a brick, slab, plank. */

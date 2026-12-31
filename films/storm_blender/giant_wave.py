@@ -1,11 +1,11 @@
-"""A warship under a giant wave, drawn by Blender. Ship, captain and lamps come from storm.cpp; sea, waves, foam, rain and sky are made here.
-blender -b --factory-startup -P giant_wave.py -- <data> <out.png> --shot outside|ondeck [--res 540x960] [--spp 32] [--t 0] [--save x.blend]"""
+"""Kapal perang di tengah badai, seluruhnya dirender Blender. Kapal, kapten, dan lampu datang dari storm.cpp; laut, ombak, buih, hujan, langit dibuat di sini.
+blender -b --factory-startup -P badai.py -- <data> <out.png> --shot luar|dek [--res 540x960] [--spp 32] [--t 0] [--save x.blend]"""
 import bpy, json, math, sys, time, os
 import numpy as np
 from mathutils import Matrix, Vector, Euler
 A = sys.argv[sys.argv.index("--") + 1:]
 def opt(n, d): return A[A.index(n) + 1] if n in A else d
-D, OUT = os.path.abspath(A[0]), os.path.abspath(A[1]); T0 = time.time(); SHOT = opt("--shot", "outside"); T = float(opt("--t", "0"))
+D, OUT = os.path.abspath(A[0]), os.path.abspath(A[1]); T0 = time.time(); SHOT = opt("--shot", "luar"); T = float(opt("--t", "0"))
 S = json.load(open(D + "/scene.json")); raw = open(D + "/geo.bin", "rb").read()
 C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))          # y up -> z up
 mat4 = lambda a: C @ Matrix([a[r::4] for r in range(4)])
@@ -115,7 +115,7 @@ def curve(P, m):
     s = np.concatenate([[0], np.cumsum(np.maximum(0.6, np.hypot(*np.diff(P[:, :2], axis=0).T)))]); u = np.linspace(0, s[-1], m); k = np.clip(np.searchsorted(s, u, "right") - 1, 0, len(P) - 2); t = ((u - s[k]) / (s[k + 1] - s[k]))[:, None]
     T_ = np.zeros_like(P); T_[1:-1] = (P[2:] - P[:-2]) / (s[2:] - s[:-2])[:, None]; h = (s[k + 1] - s[k])[:, None]
     return (2 * t**3 - 3 * t**2 + 1) * P[k] + (t**3 - 2 * t**2 + t) * h * T_[k] + (3 * t**2 - 2 * t**3) * P[k + 1] + (t**3 - t**2) * h * T_[k + 1], u, s[-1]
-FINE = "--coarse" not in A
+FINE = "--kasar" not in A
 W, U, UL = curve(PR, 420 if FINE else 220); X = np.linspace(-190, 150, 850 if FINE else 420); far = np.concatenate([-60 - np.geomspace(700, 0.7, 60), ]); bk = 130 + np.geomspace(0.7, 700, 40)
 row_y = np.concatenate([far, W[:, 0], bk]); row_z = np.concatenate([far * 0, W[:, 1], bk * 0]); row_t = np.concatenate([far * 0, W[:, 2], bk * 0]); row_f = np.concatenate([far * 0, W[:, 3], bk * 0]); row_u = np.concatenate([far + 60, U, bk - 130 + UL]); flat = np.concatenate([far, -60 + 190 * U / UL, bk])
 X = np.concatenate([-190 - np.geomspace(600, 0.8, 50), X, 150 + np.geomspace(0.8, 600, 50)]); XX = X[None]; tall = np.exp(-np.abs((XX + 8) / 66) ** 2.2) * (1 + 0.07 * wavy(XX, 2, 0.06, 0.13)) ; tall = np.clip(tall, 0, 1.12); sh = smooth(0, 0.9, tall)
@@ -125,7 +125,7 @@ o = ocean(XX + 0 * YY, flat[:, None] + 0 * XX); hull = np.sqrt((np.maximum(0, np
 P = np.stack([XX + o[..., 0] * k, YY + o[..., 1] * k * (1 - 0.6 * lip), ZZ + o[..., 2] * k], 2)
 hullfoam = smooth(1.75, 1.0, hull) * (np.abs(YY) < 14) * (ZZ < 10)
 foam = np.clip(o[..., 3] * 0.9 * (1 - sh * smooth(3, 10, ZZ)) + row_f[:, None] * sh + 0.5 * hullfoam + 0.35 * smooth(1.2, 4.2, o[..., 2]), 0, 1)
-m, N, M, R, mix = paint("sea_sheet")
+m, N, M, R, mix = paint("laut")
 at = lambda a: N("Attribute", attribute_name=a).outputs["Fac"]
 along, up = at("u"), at("v"); pos = N("CombineXYZ", {0: along, 1: up}).outputs[0]; warp = N("TexNoise", {"Vector": pos, "Scale": 0.35, "Detail": 3.0}).outputs["Color"]; pw = N("VectorMath", {0: pos, 1: N("VectorMath", {0: warp, 3: 3.2}, operation="SCALE").outputs[0]}, operation="ADD").outputs[0]
 def lace(scale, wide): e = N("TexVoronoi", {"Vector": pw, "Scale": scale}, feature="DISTANCE_TO_EDGE").outputs[0]; return M("SUBTRACT", 1.0, R(e, 0.0, wide))
@@ -136,11 +136,11 @@ bump = N("Bump", {"Height": N("TexNoise", {"Vector": pos, "Scale": 1.6, "Detail"
 glow = mix(f, ramp(N, thin, [(0, "#03131c"), (0.35, "#0a5a66"), (0.7, "#22c3b6"), (1, "#a6fff0")]), rgb("#9fd4dc", 0.55)); p = N("BsdfPrincipled", {"Base Color": base, "Roughness": M("ADD", 0.1, M("MULTIPLY", f, 0.6)), "Specular IOR Level": 0.55, "Normal": bump, "Emission Color": glow, "Emission Strength": 0.42})
 air = M("SUBTRACT", 1.0, M("EXPONENT", M("DIVIDE", N("CameraData").outputs["View Distance"], -330.0))); hz = N("Emission", {0: rgb("#5b7f96"), 1: 0.55}); N("OutputMaterial", {0: N("MixShader", {0: air, 1: p.outputs[0], 2: hz.outputs[0]}).outputs[0]})
 hh = np.clip((P[..., 2] + 4) / 34, 0, 1); hh = np.maximum(hh, 0.9 * row_t[:, None] * sh); hollow = ((row_y > 15) & (row_y < 26) & (np.arange(len(row_y)) < np.argmax(row_z)))[:, None] * sh; hh = hh * (1 - 0.5 * hollow * (1 - row_t[:, None]))
-grid("sea_sheet", P, dict(foam=foam, h=hh, thin=row_t[:, None] * sh, u=XX + 0 * YY, v=row_u[:, None] + 0 * XX), m)
+grid("laut", P, dict(foam=foam, h=hh, thin=row_t[:, None] * sh, u=XX + 0 * YY, v=row_u[:, None] + 0 * XX), m)
 
 # ================================================================ camera
 cam = bpy.data.cameras.new("cam"); co = bpy.data.objects.new("cam", cam); col.objects.link(co); sc.camera = co; cam.sensor_fit = "VERTICAL"; cam.lens_unit = "FOV"; cam.clip_start = 0.08; cam.clip_end = 2500
-if SHOT == "ondeck":
+if SHOT == "dek":
     f, u = (C.to_3x3() @ Vector(S["camera"]["dir"])), (C.to_3x3() @ Vector(S["camera"]["up"])); r = f.cross(u); Q = Matrix((r, u, -f)).transposed().to_4x4(); Q.translation = eye; co.matrix_world = SHIP @ Q; cam.angle = math.radians(S["camera"]["fov"])
 else:
     at_, to, roll = Vector((80, -23, 6.5)), Vector((0, 6.5, 17)), math.radians(-5); f = (to - at_).normalized(); r = f.cross(Vector((0, 0, 1))).normalized(); u = r.cross(f); r, u = r * math.cos(roll) + u * math.sin(roll), u * math.cos(roll) - r * math.sin(roll); Q = Matrix((r, u, -f)).transposed().to_4x4(); Q.translation = at_; co.matrix_world = Q; cam.angle = math.radians(50)
@@ -155,32 +155,32 @@ def balls(name, P, r, m, stretch=None):
     q = P[:, None] + a[None] * r[:, None, None]
     if stretch is not None: q += stretch[:, None] * a[None, :, 2:3]
     me = bpy.data.meshes.new(name); me.vertices.add(len(q) * 12); me.vertices.foreach_set("co", q.astype("f4").ravel()); faces(me, (t[None] + 12 * np.arange(len(q))[:, None, None]).reshape(-1, 3).astype("i4"), 3); me.shade_smooth(); me.materials.append(m); ob = bpy.data.objects.new(name, me); ob.visible_shadow = False; col.objects.link(ob)
-dm, N, M, R, mix = paint("drop_list"); N("OutputMaterial", {0: N("BsdfPrincipled", {"Base Color": rgb("#e8fbff"), "Roughness": 0.3, "Emission Color": rgb("#bff0f2"), "Emission Strength": 0.5}).outputs[0]})
+dm, N, M, R, mix = paint("tetes"); N("OutputMaterial", {0: N("BsdfPrincipled", {"Base Color": rgb("#e8fbff"), "Roughness": 0.3, "Emission Color": rgb("#bff0f2"), "Emission Strength": 0.5}).outputs[0]})
 tip = int(np.argmin(np.abs(row_u - (U[np.argmin(np.where(W[:, 1] > 20, W[:, 0], 99))])))); xs = np.nonzero((X > -75) & (X < 50))[0]
 c = RN.choice(xs, 5200); s0 = P[tip, c]; e = RN.exponential(1, 5200); dirs = RN.normal(size=(5200, 3)); L_ = s0 + dirs * (0.5 + 1.0 * e)[:, None] * [0.7, 0.8, 0.7] + np.stack([0 * e, -0.7 * e, -2.4 * e], 1); balls("lip", L_, 0.025 + 0.13 * RN.random(5200) ** 6, dm)
-back = P[np.argmax(row_z), :][RN.choice(xs, 2600)]; e = RN.exponential(1, 2600); balls("blown", back + np.stack([RN.normal(size=2600) * 1.5, 2 * e, 0.4 + 1.6 * e * RN.random(2600)], 1), 0.025 + 0.1 * RN.random(2600) ** 6, dm)
+back = P[np.argmax(row_z), :][RN.choice(xs, 2600)]; e = RN.exponential(1, 2600); balls("tiup", back + np.stack([RN.normal(size=2600) * 1.5, 2 * e, 0.4 + 1.6 * e * RN.random(2600)], 1), 0.025 + 0.1 * RN.random(2600) ** 6, dm)
 def fan(at, dirs, n, power, spread):                                          # water thrown up by the hull
     t = RN.random(n) ** 0.6 * 1.25; v = np.array(dirs)[None] * power * (0.45 + 0.75 * RN.random(n))[:, None] + RN.normal(size=(n, 3)) * spread; return np.array(at)[None] + RN.normal(size=(n, 3)) * [2.4, 0.5, 0.3] + v * t[:, None] - np.array([0, 0, 4.9])[None] * (t**2)[:, None]
 bow = SHIP @ Vector((31, 0, 1.2)); BW = np.concatenate([fan((bow.x - 2, bow.y + s * 1.8, 1.5), (0.05, s * 0.85, 0.8), 5000, 11.5, 1.2) for s in (-1, 1)]); balls("haluan", BW, 0.03 + 0.2 * RN.random(len(BW)) ** 6, dm)
 
-mm, N, M, R, mix = paint("mist_cards"); uv = N("TexCoord").outputs["UV"]; dist = N("VectorMath", {0: uv, 1: (0.5, 0.5, 0)}, operation="DISTANCE").outputs[1]; no = N("TexNoise", {"Vector": N("NewGeometry").outputs[0], "Scale": 0.5, "Detail": 5.0}).outputs[0]
+mm, N, M, R, mix = paint("kabut"); uv = N("TexCoord").outputs["UV"]; dist = N("VectorMath", {0: uv, 1: (0.5, 0.5, 0)}, operation="DISTANCE").outputs[1]; no = N("TexNoise", {"Vector": N("NewGeometry").outputs[0], "Scale": 0.5, "Detail": 5.0}).outputs[0]
 a_ = M("MULTIPLY", M("MULTIPLY", R(dist, 0.5, 0.05), R(no, 0.36, 0.7)), 0.5); N("OutputMaterial", {0: N("MixShader", {0: a_, 1: N("BsdfTransparent").outputs[0], 2: N("Emission", {0: rgb("#d4eef0"), 1: 0.72}).outputs[0]}).outputs[0]}); mm.surface_render_method = "BLENDED"
 def cards(name, P, r, ax, m):                                                 # soft pictures that face the lens
     r_, u_ = ax; q = np.stack([P + (-r_ - u_)[None] * r[:, None], P + (r_ - u_)[None] * r[:, None], P + (r_ + u_)[None] * r[:, None], P + (u_ - r_)[None] * r[:, None]], 1); me = bpy.data.meshes.new(name); me.vertices.add(len(P) * 4); me.vertices.foreach_set("co", q.astype("f4").ravel()); faces(me, np.arange(len(P) * 4, dtype="i4").reshape(-1, 4), 4)
     uvl = me.uv_layers.new(); uvl.data.foreach_set("uv", np.tile(np.array([0, 0, 1, 0, 1, 1, 0, 1], "f4"), len(P))); me.materials.append(m); ob = bpy.data.objects.new(name, me); ob.visible_shadow = False; col.objects.link(ob)
 
-c = RN.choice(xs, 70); cards("mist_cards1", P[tip, c] + RN.normal(size=(70, 3)) * [2, 1.2, 1.5] + [0, -0.5, -1.5], 2.2 + 3.2 * RN.random(70), AX, mm); c = RN.choice(xs, 50); cards("mist_cards2", P[np.argmax(row_z), c] + RN.normal(size=(50, 3)) * [2, 2, 1] + [0, 3, 1.2], 2.5 + 3.5 * RN.random(50), AX, mm)
-if SHOT == "outside": k = RN.choice(len(BW), 60); cards("mist_cards3", BW[k] * [1, 1, 0.8], 1.0 + 2.2 * RN.random(60), AX, mm)
+c = RN.choice(xs, 70); cards("kabut1", P[tip, c] + RN.normal(size=(70, 3)) * [2, 1.2, 1.5] + [0, -0.5, -1.5], 2.2 + 3.2 * RN.random(70), AX, mm); c = RN.choice(xs, 50); cards("kabut2", P[np.argmax(row_z), c] + RN.normal(size=(50, 3)) * [2, 2, 1] + [0, 3, 1.2], 2.5 + 3.5 * RN.random(50), AX, mm)
+if SHOT == "luar": k = RN.choice(len(BW), 60); cards("kabut3", BW[k] * [1, 1, 0.8], 1.0 + 2.2 * RN.random(60), AX, mm)
 # rain: thin slanted lines in a box before the lens
-rm, N, M, R, mix = paint("rain_lines"); N("OutputMaterial", {0: N("MixShader", {0: 0.3, 1: N("BsdfTransparent").outputs[0], 2: N("Emission", {0: rgb("#cfe8f2"), 1: 0.8}).outputs[0]}).outputs[0]}); rm.surface_render_method = "BLENDED"
+rm, N, M, R, mix = paint("hujan"); N("OutputMaterial", {0: N("MixShader", {0: 0.3, 1: N("BsdfTransparent").outputs[0], 2: N("Emission", {0: rgb("#cfe8f2"), 1: 0.8}).outputs[0]}).outputs[0]}); rm.surface_render_method = "BLENDED"
 n = 1500; dd = 2.5 + 45 * RN.random(n) ** 1.3; HP = EY + FW * dd[:, None] + AX[0] * (RN.uniform(-0.5, 0.5, n) * dd * 1.0)[:, None] + AX[1] * (RN.uniform(-0.8, 0.8, n) * dd * 1.4)[:, None]; fall = np.array([-0.12, -0.42, -1.0]); w_ = AX[0] * 0.0011; lng = 0.035
-q = np.stack([HP - w_ * dd[:, None], HP + w_ * dd[:, None], HP + w_ * dd[:, None] + fall * (lng * dd)[:, None], HP - w_ * dd[:, None] + fall * (lng * dd)[:, None]], 1); me = bpy.data.meshes.new("rain_lines"); me.vertices.add(n * 4); me.vertices.foreach_set("co", q.astype("f4").ravel()); faces(me, np.arange(n * 4, dtype="i4").reshape(-1, 4), 4); me.materials.append(rm); ob = bpy.data.objects.new("rain_lines", me); ob.visible_shadow = False; col.objects.link(ob)
+q = np.stack([HP - w_ * dd[:, None], HP + w_ * dd[:, None], HP + w_ * dd[:, None] + fall * (lng * dd)[:, None], HP - w_ * dd[:, None] + fall * (lng * dd)[:, None]], 1); me = bpy.data.meshes.new("hujan"); me.vertices.add(n * 4); me.vertices.foreach_set("co", q.astype("f4").ravel()); faces(me, np.arange(n * 4, dtype="i4").reshape(-1, 4), 4); me.materials.append(rm); ob = bpy.data.objects.new("hujan", me); ob.visible_shadow = False; col.objects.link(ob)
 
 # ================================================================ lights, sky, lightning
 for l in S["lamps"]:
     d = bpy.data.lights.new("lamp", "POINT"); d.color = l["col"]; d.energy = l["k"] * 4 * math.pi ** 2 * float(opt("--lamp", "2.6")); d.shadow_soft_size = 0.22; ob = bpy.data.objects.new("lamp", d); ob.location = SHIP @ V(l["at"]); col.objects.link(ob)
-def sun(name, frm, c, e, soft=0.05, shadow=True): d = bpy.data.lights.new(name, "SUN"); d.color = rgb(c)[:3]; d.energy = e; d.angle = soft; d.use_shadow = shadow; d.specular_factor = 0.12 if name == "back_sun" else 1; ob = bpy.data.objects.new(name, d); ob.rotation_euler = Vector(frm).to_track_quat("Z", "Y").to_euler(); col.objects.link(ob)
-sun("front_sun", (0.75, -0.75, 0.75), "#bfe2ff", 1.5, 0.3); sun("back_sun", (-0.75, 0.35, 0.3), "#ffb27a", 1.3, 0.1)
+def sun(name, frm, c, e, soft=0.05, shadow=True): d = bpy.data.lights.new(name, "SUN"); d.color = rgb(c)[:3]; d.energy = e; d.angle = soft; d.use_shadow = shadow; d.specular_factor = 0.12 if name == "belakang" else 1; ob = bpy.data.objects.new(name, d); ob.rotation_euler = Vector(frm).to_track_quat("Z", "Y").to_euler(); col.objects.link(ob)
+sun("depan", (0.75, -0.75, 0.75), "#bfe2ff", 1.5, 0.3); sun("belakang", (-0.75, 0.35, 0.3), "#ffb27a", 1.3, 0.1)
 w = bpy.data.worlds.new("sky"); sc.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear()
 def N(t, inp=None, **kw):
     n = nt.nodes.new("ShaderNode" + t)
@@ -193,23 +193,23 @@ g = N("TexCoord").outputs["Generated"]; z = N("SeparateXYZ", {0: g}).outputs[2];
 sky = ramp(N, z, [(0, "#e8a878"), (0.06, "#b98f8c"), (0.16, "#5d7290"), (0.4, "#2c4163"), (0.8, "#172540")]); dark = ramp(N, cl, [(0.36, "#16203a"), (0.52, "#33476a"), (0.66, "#7f93ad"), (0.75, "#c7cfd8")])
 sky = N("Mix", {0: N("MapRange", {0: z, 1: 0.02, 2: 0.3, 3: 0.25, 4: 0.8}).outputs[0], 6: sky, 7: dark}, data_type="RGBA").outputs[2]
 lp = N("LightPath"); N("OutputWorld", {0: N("MixShader", {0: lp.outputs["Is Diffuse Ray"], 1: N("Background", {0: sky, 1: 0.8}).outputs[0], 2: N("Background", {0: rgb("#6f93bd"), 1: 0.55}).outputs[0]}).outputs[0]})
-bm, N, M, R, mix = paint("bolt_line"); N("OutputMaterial", {0: N("Emission", {0: rgb("#e9f4ff"), 1: 7.0}).outputs[0]})
+bm, N, M, R, mix = paint("petir"); N("OutputMaterial", {0: N("Emission", {0: rgb("#e9f4ff"), 1: 7.0}).outputs[0]})
 def bolt(a, b, wide, seed, deep=0):
     q = np.random.default_rng(seed); p = [np.array(a, float), np.array(b, float)]; s = 0.2 * np.linalg.norm(p[1] - p[0])
     for _ in range(6): p = [x for i in range(len(p) - 1) for x in (p[i], (p[i] + p[i + 1]) / 2 + (AX[0] * q.normal() + AX[1] * 0.4 * q.normal()) * s * 0.42)] + [p[-1]]; s *= 0.52
-    p = np.array(p); ww = np.linspace(wide, wide * 0.3, len(p))[:, None]; grid("bolt_line", np.stack([p - AX[0] * ww, p + AX[0] * ww], 1), {}, bm).visible_shadow = False
+    p = np.array(p); ww = np.linspace(wide, wide * 0.3, len(p))[:, None]; grid("petir", np.stack([p - AX[0] * ww, p + AX[0] * ww], 1), {}, bm).visible_shadow = False
     if deep < 1:
         for i, k in ((14, 0.4), (30, 0.55)): bolt(p[i], p[i] + (b - p[0]) * k * 0.6 + AX[0] * q.choice([-1, 1]) * 60 * k, wide * 0.5, seed + i, 1)
-px, py = (-0.78, 0.98) if SHOT == "outside" else (-0.7, 0.95); t_ = math.tan(cam.angle / 2); far_ = 700
+px, py = (-0.78, 0.98) if SHOT == "luar" else (-0.7, 0.95); t_ = math.tan(cam.angle / 2); far_ = 700
 top = EY + far_ * (FW + AX[0] * px * t_ * 9 / 16 + AX[1] * py * t_); bot = EY + far_ * (FW + AX[0] * (px + 0.25) * t_ * 9 / 16 + AX[1] * (py - 0.95) * t_); bolt(top, bot, 2.0, 11)
 
 
 # the same sea, drops and cameras for our own engine
 E = os.path.abspath(OUT); os.makedirs(E, exist_ok=True); eng = lambda p: np.stack([p[..., 0], p[..., 2], -p[..., 1]], -1)
 def put(name, *arr): open(f"{E}/{name}", "wb").write(b"".join(np.asarray(a, "f4").tobytes() for a in arr))
-if SHOT == "outside":
-    put("sea_sheet.bin", [P.shape[0], P.shape[1]], eng(P))
-    put("drop_list.bin", *[np.concatenate([eng(p), r[:, None]], 1) for p, r in DROPS]); put("mist_cards.bin", eng(P[tip, RN.choice(xs, 70)] + [0, -0.5, -1.5]), eng(P[np.argmax(row_z), RN.choice(xs, 50)] + [0, 3, 1.2]), eng(BW[RN.choice(len(BW), 60)] * [1, 1, 0.8]))
+if SHOT == "luar":
+    put("laut.bin", [P.shape[0], P.shape[1]], eng(P))
+    put("tetes.bin", *[np.concatenate([eng(p), r[:, None]], 1) for p, r in DROPS]); put("kabut.bin", eng(P[tip, RN.choice(xs, 70)] + [0, -0.5, -1.5]), eng(P[np.argmax(row_z), RN.choice(xs, 50)] + [0, 3, 1.2]), eng(BW[RN.choice(len(BW), 60)] * [1, 1, 0.8]))
     TW, TH = 3072, 1536; r_ = np.linspace(0, P.shape[0] - 1, TH); c_ = np.linspace(0, P.shape[1] - 1, TW)
     def pull(a): a = np.stack([np.interp(r_, np.arange(a.shape[0]), a[:, k]) for k in range(a.shape[1])], 1); return np.stack([np.interp(c_, np.arange(a.shape[1]), a[k]) for k in range(TH)]).astype("f4")
     fo, hi, th = pull(foam), pull(hh), pull(row_t[:, None] * sh); u_, v_ = np.meshgrid(np.interp(c_, np.arange(len(X)), X), np.interp(r_, np.arange(len(row_u)), row_u)); u_, v_ = u_.astype("f4"), v_.astype("f4")
@@ -226,5 +226,5 @@ if SHOT == "outside":
     st = (fb(u_ * 1.5, v_ * 0.16, 9) - 0.5); net_ = np.maximum(lace_(0.42, 0.16), 0.85 * lace_(1.15, 0.2)); F = np.clip(np.maximum(smooth(0.52, 0.8, fo + 0.9 * st), net_ * smooth(0.12, 0.42, fo + 0.8 * st)), 0, 1)[..., None]
     hexa = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float); ps = [(0, "#062a3a"), (0.25, "#0b4a5e"), (0.45, "#12788a"), (0.7, "#1fa7ae"), (1, "#7fe6dc")]; col_ = np.stack([np.interp(hi, [p for p, _ in ps], [hexa(c)[k] for _, c in ps]) for k in range(3)], 2)
     img = col_ * (1 - F) + hexa("#f2fbfb") * F; put("cat.bin", [TW, TH]); open(f"{E}/cat.rgb", "wb").write(np.clip(img, 0, 255).astype("u1").tobytes())
-b_ = [np.array(o.data.vertices[k].co) for o in col.objects if o.name.startswith("bolt_line") for k in range(len(o.data.vertices))]; put(f"bolt_line_{SHOT}.bin", eng(np.array(b_)))
-mw = co.matrix_world; put(f"lens_at_{SHOT}.bin", eng(np.array(mw.translation)), eng(np.array(mw.to_3x3() @ Vector((0, 0, -1)))), eng(np.array(mw.to_3x3() @ Vector((0, 1, 0)))), [math.degrees(cam.angle)]); print("RESULT ekspor", SHOT)
+b_ = [np.array(o.data.vertices[k].co) for o in col.objects if o.name.startswith("petir") for k in range(len(o.data.vertices))]; put(f"petir_{SHOT}.bin", eng(np.array(b_)))
+mw = co.matrix_world; put(f"kamera_{SHOT}.bin", eng(np.array(mw.translation)), eng(np.array(mw.to_3x3() @ Vector((0, 0, -1)))), eng(np.array(mw.to_3x3() @ Vector((0, 1, 0)))), [math.degrees(cam.angle)]); print("RESULT ekspor", SHOT)

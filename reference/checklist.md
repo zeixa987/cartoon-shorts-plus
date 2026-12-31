@@ -85,6 +85,7 @@ Go through it twice: while writing the shots, and again on large stills before t
 ## Commands before the final render
 - [ ] `SHORT touch`: no HAND BEHIND HIS OWN HEAD, no WRONG GRIP, every picture of `touch/sheet_held.jpg` looked at
 - [ ] Every contact was seen large: before, at and after it, 0.1 s apart
+- [ ] `SHORT plain`: no surface without a texture, no bare ground, `sheet_plain.jpg` looked at; `<film>_plain_ok.txt` holds only what is meant to be empty
 - [ ] `<film>_touch_ok.txt` holds only what was looked at and really cannot be seen
 - [ ] `SHORT film ... --voice recording.mp3`
 - [ ] What no machine watches was checked by eye: things in a hand since the start of a shot, things from earlier films, odd movement

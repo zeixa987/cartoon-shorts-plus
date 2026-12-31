@@ -1,11 +1,11 @@
 // Detailed lorries: glass cab with two seats, dashboard, wheel, wipers, mirrors, grille, lamps, plate, chassis, tank, turning wheels. #include "models/lorry.h", example films/lorry.cpp.
-//   dress("driver", {...}); auto T = lorry(*w, {.name = "HILL & SONS", .plate = "B 9041 KL", .driver = "driver", .mate = "mate"});   driveLorry(*w, T, [](double t) { return 9 - 3 * t; }, 0);
+//   dress("driver", {...}); auto T = lorry(*w, {.name = "SUMBER JAYA", .plate = "B 9041 KL", .driver = "driver", .mate = "mate"});   driveLorry(*w, T, [](double t) { return 9 - 3 * t; }, 0);
 // Nose +x, wheels on y = 0, about 6 m long, 2.1 m wide, 3.3 m high. The driver sits on the right (+z). Never leave a moving lorry without a driver: he can be seen.
 #pragma once
 #include "kit.h"
 namespace rk {
 /** crane = false: closed box. true: flatbed with a crane pillar at `post` (give it to craneArm). body, dark, trim: colours of paint, dark paint, stripe. driver, mate: names made with dress(). */
-struct LorryOpt { std::string name = "HILL & SONS", sub, plate = "B 9041 KL", body = "#a8322a", dark = "#6e1c1a", trim = "#ffd23c"; bool crane = false; std::string driver, mate; };
+struct LorryOpt { std::string name = "SUMBER JAYA", sub, plate = "B 9041 KL", body = "#a8322a", dark = "#6e1c1a", trim = "#ffd23c"; bool crane = false; std::string driver, mate; };
 namespace lorry_detail {
 inline void put(Canvas& c, const std::string& s, double x, double y, double size, double maxW, const char* col, const char* edge = nullptr) { const char* font = "Anton-Regular"; c.font(font, size); const double w = c.measureText(s); if (w > maxW) c.font(font, size * maxW / w); c.textAlign("center"); c.textBaseline("middle"); if (edge) { c.strokeStyle(Rgba(edge)); c.lineWidth(size * 0.16); c.lineJoin("round"); c.strokeText(s, x, y); } c.fillStyle(Rgba(col)); c.fillText(s, x, y); }
 const double W = 1.02, LANTAI = 0.92; const vec3 SOPIR{1.72, 1.3, 0.48}, KERNET{1.72, 1.3, -0.48}, STIR{2.26, 1.66, 0.48};

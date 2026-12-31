@@ -1,5 +1,6 @@
 // What goes through what: figures (flat cards, only where something is drawn) against solid things, and moving things against everything else.
 #include "touch.h"
+#include <array>
 #include <algorithm>
 #include <cstdio>
 #include <map>
@@ -83,6 +84,28 @@ int touchReport(Film& f, double step) {
     }
     for (auto& [k, c] : found) { const bool always = c.seen == (int)times.size(); if (c.kind == "thing" && always && c.least > 0.5 * c.worst) continue;   // built into each other: wheels in the road
       printf("%s %s %s %s %.3f %.3f %.3f %.3f %.2f %.2f %.2f %.0f %.0f %d %d\n", c.shot.c_str(), c.kind.c_str(), c.who.c_str(), c.what.c_str(), c.from, c.to, c.worstAt, c.worst, c.at.x, c.at.y, c.at.z, c.px, c.py, c.shown, always); } }
+  return 0;
+}
+
+/** Surfaces without any texture that fill much of the picture. A small depth picture is drawn on the processor, so what is hidden behind something else does not count. Prints: colour, share of the picture in percent, middle of it (percent from the left, from the top), metres away. Many small copies (grass, tiles) are a texture of their own and are left out. */
+int bareReport(World& w, double t, double aspect) {
+  w.update(t); w.update(t); const int W = aspect > 1 ? 192 : 108, H = std::max(8, int(W / aspect)); std::vector<float> z(W * H, 1e9f); std::vector<int> id(W * H, -1); std::vector<Material*> mats; std::map<Material*, int> of;
+  const mat4 V = w.cam.view(); const double f = 1 / std::tan(rad(w.cam.fov) / 2);
+  auto plainOne = [](const Material* m) { const Surf& s = m->s; return !m->special && (s.pattern == Pat::None || s.pattern == Pat::Paint) && !s.map && s.grime < 0.3 && s.bump <= 0 && s.emit <= 0 && s.metal < 0.5 && s.env < 0.1 && s.opacity > 0.99 && !s.unlit && s.sheen.empty(); };
+  struct P { double x, y, z; };   // z = metres in front of the lens
+  auto flat = [&](P a, P b, P c, int k) { auto sx = [&](P& q) { q.x = (0.5 + 0.5 * q.x * f / aspect / q.z) * W; q.y = (0.5 - 0.5 * q.y * f / q.z) * H; }; sx(a); sx(b); sx(c); const double area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); if (std::fabs(area) < 1e-9) return;
+    const int x0 = std::max(0.0, std::floor(std::min({a.x, b.x, c.x}))), x1 = std::min<double>(W - 1, std::max({a.x, b.x, c.x})), y0 = std::max(0.0, std::floor(std::min({a.y, b.y, c.y}))), y1 = std::min<double>(H - 1, std::max({a.y, b.y, c.y}));
+    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { const double X = x + 0.5, Y = y + 0.5, u = ((b.x - X) * (c.y - Y) - (b.y - Y) * (c.x - X)) / area, v = ((c.x - X) * (a.y - Y) - (c.y - Y) * (a.x - X)) / area, q = 1 - u - v; if (u < 0 || v < 0 || q < 0) continue; const float d = 1 / (u / a.z + v / b.z + q / c.z); if (d < z[y * W + x]) { z[y * W + x] = d; id[y * W + x] = k; } } };
+  std::function<void(Node*)> walk2 = [&](Node* n) { if (!n->visible) return; const Material* m = n->mat.get();
+    if (n->geo && m && !n->geo->i.empty() && m->s.colorWrite && !m->s.unlit && m->special != 2 && m->special != 3 && (m->s.blend == Blend::Opaque || m->s.blend == Blend::Card) && m->s.opacity > 0.9) {
+      int k = -1; if (n->inst.empty() && plainOne(m)) { auto [it, fresh] = of.try_emplace(n->mat.get(), (int)mats.size()); if (fresh) mats.push_back(n->mat.get()); k = it->second; }
+      auto one = [&](const mat4& M) { const mat4 A = V * M; std::vector<P> v(n->geo->v.size()); auto big = [&](size_t i) { auto p = [&](int j) { auto& q = n->geo->v[n->geo->i[i + j]]; return n->world.point({q.p[0], q.p[1], q.p[2]}); }; const vec3 a = p(0); return length(cross(p(1) - a, p(2) - a)) > 0.03 ? k : -1; }; for (size_t i = 0; i < v.size(); i++) { auto& q = n->geo->v[i]; const vec3 c = A.point({q.p[0], q.p[1], q.p[2]}); v[i] = {c.x, c.y, -c.z}; }
+        for (size_t i = 0; i + 2 < n->geo->i.size(); i += 3) { P q[3] = {v[n->geo->i[i]], v[n->geo->i[i + 1]], v[n->geo->i[i + 2]]}, o[4]; int c = 0; const double near = 0.08; if (q[0].z > near && q[1].z > near && q[2].z > near) { flat(q[0], q[1], q[2], k < 0 ? k : big(i)); continue; } for (int j = 0; j < 3; j++) { const P &a = q[j], &b = q[(j + 1) % 3]; if (a.z > near) o[c++] = a; if ((a.z > near) != (b.z > near)) { const double u = (near - a.z) / (b.z - a.z); o[c++] = {a.x + u * (b.x - a.x), a.y + u * (b.y - a.y), near}; } } if (c >= 3) flat(o[0], o[1], o[2], k); if (c == 4) flat(o[0], o[2], o[3], k); } };
+      if (n->inst.empty()) one(n->world); else for (auto& i : n->inst) one(n->world * i); }
+    for (auto& c : n->kids) walk2(c.get()); };
+  walk2(w.root.get()); std::vector<double> px(mats.size()), sx(px), sy(px), sz(px); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (int k = id[y * W + x]; k >= 0) { px[k]++; sx[k] += x; sy[k] += y; sz[k] += z[y * W + x]; }
+  std::map<std::string, std::array<double, 4>> by; for (size_t k = 0; k < mats.size(); k++) { auto& q = by[toHex(mats[k]->col)]; q[0] += px[k]; q[1] += sx[k]; q[2] += sy[k]; q[3] += sz[k]; }
+  for (auto& [c, q] : by) if (q[0] > 0.01 * W * H) printf("%s %.1f %.0f %.0f %.1f\n", c.c_str(), 100 * q[0] / (W * H), 100 * q[1] / q[0] / W, 100 * q[2] / q[0] / H, q[3] / q[0]);
   return 0;
 }
 

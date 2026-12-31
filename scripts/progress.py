@@ -28,8 +28,8 @@ def shots():
 def status():
     list_, since = shots(), src.stat().st_mtime
     made = {}
-    kind, film = "Draft", out / f"{name}_preview.mp4"
-    for k, sub, f in (("Draft", "shots_preview", f"{name}_preview.mp4"), ("Final video", "shots", f"{name}.mp4")):
+    kind, film = "Draf", out / f"{name}_preview.mp4"
+    for k, sub, f in (("Draf", "shots_preview", f"{name}_preview.mp4"), ("Video akhir", "shots", f"{name}.mp4")):
         got = {}
         for i, (s, _) in enumerate(list_):
             p = out / sub / f"{i + 1:02d}_{s}.mp4"
@@ -42,16 +42,16 @@ def status():
     current = next((i for i in range(len(list_)) if i not in made), None)
     times = sorted(made.values())
     part = done
-    if len(times) > 1 and times[-1] - times[0] > 60 and current is not None:   # two shots run at once: wait for a fair measure
+    if len(times) > 1 and times[-1] - times[0] > 60 and current is not None:   # dua adegan jalan bersamaan: tunggu ukuran yang wajar
         first = min(made, key=made.get)
-        speed = (done - list_[first][1]) / max(1, times[-1] - times[0])     # film seconds per working second
+        speed = (done - list_[first][1]) / max(1, times[-1] - times[0])     # detik film per detik kerja
         quiet = now - times[-1]
         part += min(0.95 * list_[current][1], quiet * speed)
         left = (whole - part) / speed
         quiet = quiet if quiet > 4 * list_[current][1] / speed + 60 else 0
     return dict(kind=kind, percent=100 if ready else min(99, 100 * part / whole), ready=ready, joining=current is None and not ready, current=current, left=left, quiet=quiet, shots=[dict(name=LABEL.get(s, s), done=i in made) for i, (s, _) in enumerate(list_)])
 
-PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Render progress</title><style>
+PAGE = """<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Progres render</title><style>
 @font-face{font-family:Anton;src:url(/anton.ttf)}
 *{box-sizing:border-box;margin:0}body{min-height:100vh;background:#241812;color:#f6ead2;font:16px/1.45 "Segoe UI",system-ui,sans-serif;padding:0 20px 32px}
 .awning{height:46px;margin:0 -20px 28px;background:repeating-linear-gradient(90deg,#f1e3c4 0 44px,#2a7a70 44px 88px);-webkit-mask:radial-gradient(circle at 22px 24px,#000 21.5px,#0000 22px) 0 0/44px 100%,linear-gradient(#000 0 0) 0 0/100% 24px no-repeat;mask:radial-gradient(circle at 22px 24px,#000 21.5px,#0000 22px) 0 0/44px 100%,linear-gradient(#000 0 0) 0 0/100% 24px no-repeat}
@@ -68,14 +68,14 @@ li{display:flex;gap:10px;align-items:center;padding:7px 0;color:#a58d70}li i{fle
 li.done{color:#f6ead2}li.done i{background:#4fa36a;border-color:#4fa36a}li.now{color:#ffd35c;font-weight:600}li.now i{border-color:#ffd35c;border-right-color:#0000;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 @media(max-width:460px){#num{font-size:84px}#left{text-align:left}}@media(prefers-reduced-motion:reduce){#fill,li.now i{animation:none}}
 </style><div class="awning"></div><main id="m"><div class="kind" id="kind"></div><div class="row"><div id="num">0<small>%</small></div><div id="left"></div></div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><div id="fill"></div></div><div id="say"></div><div id="warn"></div><ol id="list"></ol></main><script>
-const $=i=>document.getElementById(i),jam=s=>{const m=Math.round(s/60);return s<50?'less than a minute':m<60?'about '+m+' min':'about '+Math.floor(m/60)+' h '+m%60+' min'};
+const $=i=>document.getElementById(i),jam=s=>{const m=Math.round(s/60);return s<50?'kurang dari 1 menit':m<60?'sekitar '+m+' menit':'sekitar '+Math.floor(m/60)+' jam '+m%60+' menit'};
 async function go(){try{const d=await(await fetch('/status')).json(),n=d.shots.filter(s=>s.done).length,p=Math.floor(d.percent);
-$('m').className=d.ready?'ready':'';$('kind').textContent=d.kind+': TITLE';$('num').innerHTML=p+'<small>%</small>';$('fill').style.width=d.percent+'%';$('bar').setAttribute('aria-valuenow',p);document.title=p+'% render';
-$('left').innerHTML='<b>'+(d.ready?'Done':d.left==null?'Working out the time':jam(d.left)+' left')+'</b><span>'+n+' of '+d.shots.length+' shots done'+'</span>';
-$('say').innerHTML=d.ready?'The video is ready.':d.joining?'Joining the shots and adding the sound':'Rendering <b>'+d.shots[d.current].name+'</b>';
-$('warn').textContent=!d.ready&&d.quiet?'No new shot for '+Math.round(d.quiet/60)+' min. The render may have stopped.':'';
-$('list').innerHTML=d.shots.map((s,i)=>'<li class="'+(s.done?'done':i===d.current&&!d.ready?'now':'')+'"><i>'+(s.done?'\\u2713':'')+'</i>'+s.name+'</li>').join('')}catch(e){$('warn').textContent='This page lost its connection. The render goes on.'}}
-go();setInterval(go,1000)</script></html>""".replace("TITLE", name.replace("_", " "))
+$('m').className=d.ready?'ready':'';$('kind').textContent=d.kind+' film: JUDUL';$('num').innerHTML=p+'<small>%</small>';$('fill').style.width=d.percent+'%';$('bar').setAttribute('aria-valuenow',p);document.title=p+'% render';
+$('left').innerHTML='<b>'+(d.ready?'Selesai':d.left==null?'Menghitung waktu':jam(d.left)+' lagi')+'</b><span>'+n+' dari '+d.shots.length+' adegan jadi'+'</span>';
+$('say').innerHTML=d.ready?'Videonya sudah jadi.':d.joining?'Menggabungkan adegan dan memasang suara':'Sedang merender <b>'+d.shots[d.current].name+'</b>';
+$('warn').textContent=!d.ready&&d.quiet?'Belum ada adegan baru selama '+Math.round(d.quiet/60)+' menit. Rendernya mungkin berhenti.':'';
+$('list').innerHTML=d.shots.map((s,i)=>'<li class="'+(s.done?'done':i===d.current&&!d.ready?'now':'')+'"><i>'+(s.done?'\\u2713':'')+'</i>'+s.name+'</li>').join('')}catch(e){$('warn').textContent='Halaman ini terputus. Rendernya tidak ikut berhenti.'}}
+go();setInterval(go,1000)</script></html>""".replace("JUDUL", name.replace("_", " "))
 
 class Web(BaseHTTPRequestHandler):
     def do_GET(self):

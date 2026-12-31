@@ -6,6 +6,12 @@ namespace rk {
 /** Village house, front toward +z, porch 1.7 deep in front of the wall. Every roof tile is a shape of its own. at = middle of the house on the ground, wide = along x. close = false: no small things on the porch (houses further back). */
 struct HouseOpt { vec3 at; double turn = 0, wide = 7, deep = 4.6, high = 2.85; std::string wall = "#7fb8a4", foot = "#3f6f66", trim = "#f2e6c8", wood = "#7a4526", roof = "#c0542e", shutter = "#2f6f86"; int seed = 1; bool close = true; };
 N villageHouse(HouseOpt o);
+/** Surfaces with age, for walls and anything big. col = the paint or the brick. Upright boards: grain, knots, nails, paint gone near the ground. Bricks: every one its own red, broken corners, pale mortar, moss at the foot. */
+Mat oldBoards(const std::string& col = "#a5342a", double board = 0.19);
+Mat oldBricks(const std::string& col = "#a4513a");
+/** Old barn, front (the big door) toward +z, bent roof with a shingle for every shingle, hay door above, beams, lantern, tools, hay. brick = true: walls of old brick up to the roof, boards in the gable. */
+struct BarnOpt { vec3 at; double turn = 0, wide = 7, deep = 9, high = 3.3; std::string wall = "#a5342a", trim = "#e8dcc4", roof = "#6a5546"; bool brick = false; int seed = 1; bool close = true; };
+N barn(BarnOpt o);
 /** Ground people walk on every day: darker trodden patches, fine cracks, pebbles, twigs, dry leaves, grass in clumps, a few flowers. at = middle, y = height of the ground, half = reach along x and z. clear = {x, z, radius}: no grass there (where people stand). */
 struct GroundOpt { vec3 at; vec2 half{5, 3}; double grass = 1, stones = 1; std::vector<vec3> clear; int seed = 3; };
 N liveGround(GroundOpt o);

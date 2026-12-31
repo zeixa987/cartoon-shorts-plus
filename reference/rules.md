@@ -1,6 +1,6 @@
 # Standing rules
 
-The house rules, learned from corrections while 34 Shorts and 6 long videos were made with this skill. Edit them to your own taste. They hold in every project and every session **without being asked again**. Read the whole page before a script, a set or a render, and once more before handing over. The last column says who watches: **machine** = the command refuses or reports it, **eye** = only you can see it, so look on purpose.
+Everything the person asked for or corrected while 34 Shorts and 6 long videos were made with this skill. They hold in every project and every session **without being asked again**. Read the whole page before a script, a set or a render, and once more before handing over. The last column says who watches: **machine** = the command refuses or reports it, **eye** = only you can see it, so look on purpose.
 
 A newer word of the person beats this page. Write it down here at once (last chapter).
 
@@ -31,7 +31,7 @@ A newer word of the person beats this page. Write it down here at once (last cha
 
 | Rule | Watched by |
 |---|---|
-| House look: paper-white figures, told apart by hair, hats, clothes; `.skin` changes it when the person wants. Face, hair and glasses never change after the first film | eye |
+| Plain white skin for everybody; told apart by hair, hats, clothes. Face, hair and glasses never change after the first film | eye |
 | Buyers and passers-by are new in every film: `npc(film, n)`. Named people come from the project's own cast folder, never from another project | eye |
 | Nobody goes through a table, cart, wall or floor, seated people neither. Hiding = pose `hide`, `hideRight`, `squat` | machine: `touch`, `film` refuses; open every picture |
 | Animals and moving props do not go through ground, dikes, fences, boxes or each other; feet on the ground | **eye: the lock does not see them** |
@@ -55,6 +55,7 @@ A newer word of the person beats this page. Write it down here at once (last cha
 
 | Rule | Watched by |
 |---|---|
+| EVERY surface shows its material, never one flat colour: a barn is worn wooden boards or old bricks (`oldBoards`, `oldBricks`, `barn` in kit/yard.h, example `cookbook/old_barn.cpp`), a roof has tiles or shingles, a floor planks or slabs, cloth a weave, ground stones and grass. A plain red barn on a bare lawn was rejected | `SHORT plain`; `film` refuses bare sets |
 | EVERYTHING is detailed without being asked: sets, vehicles, props, food, signs, things seen for a second. Several parts, handles, bolts, labels, patterns. A plain one-colour box is never done | eye: a large still of every new thing |
 | Vehicles have a visible driver, clear windows, hands on the wheel, wheels that turn (`rolling`) | eye |
 | Buildings make sense: stairs to every upper floor, windows one can see through, people inside | eye |
@@ -62,7 +63,9 @@ A newer word of the person beats this page. Write it down here at once (last cha
 | Look at every outdoor set at 1920x1080 from the farthest camera BEFORE the Short is rendered | eye |
 | Ground people walk on is bare; crops stay inside their plot | eye |
 | Sets keep what earlier shots AND earlier films changed. What was built stays until it is seen being removed; what was taken away is gone | machine partly (`back`); eye: list all shots of one place |
-| `deepLook(*w)` ends every world; no large empty wall, floor or cloth. The figures stay as drawn | eye |
+| `deepLook(*w)` ends every world; no large empty wall, floor or cloth. Shape and faces of the figures stay as drawn | eye |
+| New films: `roundPeople(*w)` after `deepLook` in every world, for all people: shade on one side, a line of light on the edge. Finished films stay as they are | eye |
+| Detailed sets (kit/yard.h, example `cookbook/lived_in_yard.cpp`): three layers, lived-in ground, framed houses, soft background with `lensOn`, `arriveAt` when a place is first shown | eye |
 | Rain and night: `wetGround`, `realLamps`, low camera. Never in dry sunshine | eye |
 | Money or days on screen equal the voice and what lies in the hands; wages and costs already taken off | eye |
 | Nothing important cut by the edge, under the caption or the badge. The camera never stands in a wall | machine: `deliver.py`; still at second 0 of every shot |
@@ -85,7 +88,7 @@ A newer word of the person beats this page. Write it down here at once (last cha
 
 - The person picks the video file (tools stop at 10 MB), you fill in the rest. Passwords, codes, payments and terms are theirs.
 - YouTube: title, description, cover, tags, not made for kids, date and time; schedule directly when nothing is wrong, then report with links.
-- TikTok: only when asked, drafts only, never Post. Caption = title + the fixed tags + one tag for the theme. Follow the platform's own rules on labelling AI content and let the person decide. Saving a draft again moves it to the top of the list, and backspace deletes a whole tag at once. The page works best at 1300 px wide.
+- TikTok: only when asked, drafts only, never Post. Caption = title + the fixed tags + one tag for the theme. The AI label stays off for cartoons. Saving a draft again moves it to the top of the list, and backspace deletes a whole tag at once. The page works best at 1300 px wide.
 - Tell the person beforehand when a way costs a lot of their usage, and give a true figure only if you measured it.
 
 ## When the person reports a fault

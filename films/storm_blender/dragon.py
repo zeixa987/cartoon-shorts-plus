@@ -1,5 +1,5 @@
-"""A dragon breathes fire between lava mountains, drawn by Blender. Its shape comes from dragon.cpp; volumetric fire, materials, smoke, sky and light are made here.
-blender -b --factory-startup -P dragon.py -- <data> <out.png> [--res 540x960] [--spp 32]"""
+"""Naga menyembur api di pegunungan lahar, dirender Blender. Bentuknya dari naga.cpp; api bervolume, bahan, asap, langit, dan cahaya dibuat di sini.
+blender -b --factory-startup -P naga.py -- <data> <out.png> [--res 540x960] [--spp 32]"""
 import bpy, json, math, sys, time, os, openvdb
 import numpy as np
 from mathutils import Matrix, Vector
@@ -115,4 +115,4 @@ rd.engine = "BLENDER_EEVEE"; ev = sc.eevee; ev.taa_render_samples = int(opt("--s
 ng = bpy.data.node_groups.new("finish", "CompositorNodeTree"); ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); sc.compositing_node_group = ng
 rl = ng.nodes.new("CompositorNodeRLayers"); gl = ng.nodes.new("CompositorNodeGlare"); go = ng.nodes.new("NodeGroupOutput"); gl.inputs["Type"].default_value = "Bloom"; gl.inputs["Threshold"].default_value = 1.1; gl.inputs["Strength"].default_value = 0.55; gl.inputs["Size"].default_value = 0.6; ng.links.new(rl.outputs[0], gl.inputs["Image"]); ng.links.new(gl.outputs[0], go.inputs[0])
 if "--save" in A: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(opt("--save", "")))
-t1 = time.time(); bpy.ops.render.render(write_still=True); print(f"RESULT {rx}x{ry}: set up {t1 - T0:.1f} s, render {time.time() - t1:.1f} s", flush=True)
+t1 = time.time(); bpy.ops.render.render(write_still=True); print(f"RESULT {rx}x{ry}: siapkan {t1 - T0:.1f} s, render {time.time() - t1:.1f} s", flush=True)

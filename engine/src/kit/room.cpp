@@ -24,7 +24,7 @@ N roomShell(const RoomOpt& o) {
   n->add(box({o.w, 0.2, o.d + 3}, {0, -0.1, 1.5}, ground), wall(-X, X, 0, o.h, -Z, o.windows, 0.2, paint)); n->add(box({o.w, 0.16, 0.05}, {0, 0.08, -Z + 0.03}, trim), box({o.w, 0.1, 0.07}, {0, o.h - 0.05, -Z + 0.04}, trim));
   for (auto& q : o.windows) { const double x0 = q[0], y0 = q[1], x1 = q[2], y1 = q[3], xm = (x0 + x1) / 2, ym = (y0 + y1) / 2; for (double x : {x0, xm, x1}) n->add(box({0.07, y1 - y0 + 0.07, 0.09}, {x, ym, -Z + 0.02}, trim)); for (double y : {y0, ym, y1}) n->add(box({x1 - x0 + 0.07, 0.07, 0.08}, {xm, y, -Z + 0.02}, trim)); n->add(box({x1 - x0 + 0.24, 0.06, 0.2}, {xm, y0 - 0.06, -Z + 0.08}, trim)); }
   if (o.sides) for (int s : {-1, 1}) { n->add(box({0.2, o.h, o.d}, {s * (X + 0.1), o.h / 2, 0}, paint), box({0.05, 0.16, o.d}, {s * (X - 0.03), 0.08, 0}, trim)); }
-  if (o.ceiling) { n->add(box({o.w, 0.15, o.d}, {0, o.h + 0.075, 0}, surf("#a8977a"))); for (double z = -Z + 1; z < Z; z += 1.5) n->add(box({o.w, 0.2, 0.2}, {0, o.h - 0.1, z}, beam, {.r = 0.02})); }
+  if (o.ceiling) { n->add(box({o.w, 0.15, o.d}, {0, o.h + 0.075, 0}, surf("#a8977a", {.pattern = Pat::Planks, .w = 2.4, .h = 0.18}))); for (double z = -Z + 1; z < Z; z += 1.5) n->add(box({o.w, 0.2, 0.2}, {0, o.h - 0.1, z}, beam, {.r = 0.02})); }
   return n;
 }
 
@@ -65,7 +65,7 @@ N door(vec3 at, double turn, const std::string& col) {
   for (int x : {-1, 1}) n->add(box({0.1, 2.15, 0.1}, {x * 0.51, 1.075, 0.04}, frame)); n->add(box({1.14, 0.1, 0.12}, {0, 2.12, 0.04}, frame), mesh(sphereGeo(0.035, 14, 10), surf("#e0ac3e", {.rough = 0.35, .metal = 0.6}), {0.36, 1.0, 0.09})); return place(n, at, turn);
 }
 N rug(vec3 at, double w, double d, const std::string& col, const std::string& edge) {
-  N n = group(); n->add(box({w, 0.016, d}, {0, 0.008, 0}, surf(edge, {.soak = 0}), {.cast = false}), box({w - 0.24, 0.02, d - 0.24}, {0, 0.01, 0}, surf(col, {.soak = 0}), {.cast = false}), box({w - 0.5, 0.022, d - 0.5}, {0, 0.011, 0}, surf(edge, {.soak = 0}), {.cast = false}), box({w - 0.58, 0.024, d - 0.58}, {0, 0.012, 0}, surf(col, {.soak = 0}), {.cast = false})); return place(n, at, 0);
+  N n = group(); n->add(box({w, 0.016, d}, {0, 0.008, 0}, surf(edge, {.pattern = Pat::Cloth, .w = 0.045, .soak = 0}), {.cast = false}), box({w - 0.24, 0.02, d - 0.24}, {0, 0.01, 0}, surf(col, {.pattern = Pat::Cloth, .w = 0.045, .soak = 0}), {.cast = false}), box({w - 0.5, 0.022, d - 0.5}, {0, 0.011, 0}, surf(edge, {.pattern = Pat::Cloth, .w = 0.045, .soak = 0}), {.cast = false}), box({w - 0.58, 0.024, d - 0.58}, {0, 0.012, 0}, surf(col, {.pattern = Pat::Cloth, .w = 0.045, .soak = 0}), {.cast = false})); return place(n, at, 0);
 }
 N picture(vec3 middle, double w, double h, Tex painting, double turn) {
   N n = group(); const Mat m = surf("#5a3420"); n->add(box({w + 0.1, h + 0.1, 0.04}, {0, 0, 0.02}, m, {.r = 0.01}), decal(painting, w, h, {0, 0, 0.043})); return place(n, middle, turn);

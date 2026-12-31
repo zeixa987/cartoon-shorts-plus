@@ -54,7 +54,7 @@ Random customers and passers-by: `npc(film, n, kind)` and `npcs(film, count, fro
 A box lorry and a flatbed with a crane, about 6 m long, nose +x, the driver on the right (+z). Example: `films/lorry.cpp`.
 
 ```cpp
-auto T = lorry(*w, {.name = "HILL & SONS", .sub = "RICE AND SUGAR", .plate = "B 9041 KL", .body = "#a8322a", .dark = "#6e1c1a", .trim = "#ffd23c", .driver = "sopir", .mate = "kernet"});
+auto T = lorry(*w, {.name = "SUMBER JAYA", .sub = "BERAS DAN GULA", .plate = "B 9041 KL", .body = "#a8322a", .dark = "#6e1c1a", .trim = "#ffd23c", .driver = "sopir", .mate = "kernet"});
 driveLorry(*w, T, [](double t) { return 9 - 3 * t; }, 0);        // middle of the lorry along x, lane z; last argument 1 = nose toward +x
 T.crew[0]->key({.t = 1.4, .dur = 0.1, .face = "grin"});          // the driver
 ```

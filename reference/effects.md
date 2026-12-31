@@ -118,11 +118,11 @@ What differs there: patterns the engine paints by formula become plain, clouds i
 
 ## Figures with volume
 
-`roundPeople(w, k)` (kit/light.h), called last: one side of head, hair, clothes and hands sinks into dusk, a warm edge of light runs along it, the hair shades the forehead. Shape and white skin stay. Off by default (0), so older films do not change. Use it for all people of a film or for none. The edge is warm in the sun and moon blue under a blue light by itself; give `rim` to force a colour, for example near a fire. Checked on hats, long hair, side, back and at night. Example: `cookbook/lived_in_yard.cpp`.
+`roundPeople(w, k)` (kit/light.h), called last: one side of head, hair, clothes and hands sinks into dusk, a warm edge of light runs along it, the hair shades the forehead. Shape and white skin stay. Off by default (0), so older films do not change. 
 
 ## A lens: near and far go soft
 
-`w->look.lens = 0.9; w->look.lensAt = 3.75; w->look.lensKeep = 0.75;` (blur in % of the picture height, metres from the camera that are sharp, metres round it that stay sharp). Off (0) by default. Set lensAt to the distance camera to speaker, and again when the camera moves. Works best with three layers: a leaf or post close to the lens, the people, houses behind. Tried in motion too: smooth; costs about a third more render time (4 s of film: 39 s without, 53 s with, on built-in graphics). Example with worked ground, dappled shade and tiles: `cookbook/lived_in_yard.cpp`.
+`w->look.lens = 0.9; w->look.lensAt = 3.75; w->look.lensKeep = 0.75;` (blur in % of the picture height, metres from the camera that are sharp, metres round it that stay sharp). Off (0) by default. Set lensAt to the distance camera to speaker, and again when the camera moves. Works best with three layers: a leaf or post close to the lens, the people, houses behind. Tried in motion too: smooth; costs about a third more render time (4 s of film: 39 s without, 53 s with, on the person's computer). Example with worked ground, dappled shade and tiles: `cookbook/lived_in_yard.cpp`.
 
 ## A lived-in yard and a camera that arrives (kit/yard.h, include it by hand)
 

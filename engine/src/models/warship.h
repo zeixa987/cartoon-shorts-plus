@@ -1,4 +1,4 @@
-// A warship: bow towards +x, waterline y = 0, 72 m long. Use: #include "models/warship.h".
+// Model kapal perang: haluan ke +x, garis air y = 0, panjang 72 m. Pakai: #include "models/warship.h".
 #pragma once
 #include "kit.h"
 namespace rk {
